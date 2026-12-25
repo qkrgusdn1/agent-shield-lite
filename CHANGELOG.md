@@ -5,6 +5,7 @@
 Repository additions only: the scanner code, rules and package API are unchanged from 0.1.1.
 
 - **GitHub Action** (`action.yml`, `scripts/action_scan.py`): composite action, `uses: qkrgusdn1/agent-shield-lite@main`. Inputs `paths` (default `**/*.eml`, `!` excludes), `changed-only` (files added or modified in a pull request), `kind`, `fail-on-block` (default `true` → exit 2), `max-file-bytes`, `summary`, `annotations`. Outputs `verdict`, `blocked`, `files`, `findings`, `report`. Calls `python3 -m agent_shield_lite scan --json` once per file.
+- **CI** (`.github/workflows/ci.yml`): `unittest` on Python 3.9 (ubuntu-24.04), 3.12 and 3.13 (ubuntu-latest), plus an action self-test (blocked sample → exit 2, clean note → allow, `changed-only` on pull requests).
 - **Tests:** 18 → 30 (`tests/test_action.py` runs the action runner end to end in a throw-away workspace).
 - **README:** "Add to your repo (60 seconds)" — workflow snippet, `Protected by Agent Shield Lite` badge, inputs / outputs / exit codes.
 - **Examples:** `examples/clean_note.txt` — a benign message that stays `allow`.

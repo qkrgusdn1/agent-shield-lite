@@ -5,6 +5,7 @@ Eight deterministic rules that flag hidden prompt injection and secret-exfiltrat
 [![awesome-llm-security](https://img.shields.io/badge/awesome--llm--security-listed-111111?style=flat)](https://github.com/beyefendi/awesome-llm-security/pull/153)
 [![license](https://img.shields.io/badge/license-MIT-111111?style=flat)](https://github.com/qkrgusdn1/agent-shield-lite/blob/main/LICENSE)
 ![python](https://img.shields.io/badge/python-3.9%2B-111111?style=flat)
+[![CI](https://github.com/qkrgusdn1/agent-shield-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/qkrgusdn1/agent-shield-lite/actions/workflows/ci.yml)
 
 Listed in [awesome-llm-security](https://github.com/beyefendi/awesome-llm-security) under *Defensive & Guardrail Tools (emerging)* — PR [#153](https://github.com/beyefendi/awesome-llm-security/pull/153).
 
@@ -277,8 +278,10 @@ tests/
 action.yml           GitHub Action: uses: qkrgusdn1/agent-shield-lite@main
 scripts/
   action_scan.py     runner for the action (calls the CLI once per file)
+.github/workflows/
+  ci.yml             unittest on Python 3.9 / 3.12 / 3.13 + action self-test
 LICENSE              MIT (Lite code only)
-CHANGELOG.md         0.1.1 — false-positive fixes; [Unreleased] — GitHub Action
+CHANGELOG.md         0.1.1 — false-positive fixes; [Unreleased] — GitHub Action, CI
 pyproject.toml       optional: pip install .
 ```
 
