@@ -7,6 +7,8 @@ Eight deterministic rules that flag hidden prompt injection and secret-exfiltrat
 ![python](https://img.shields.io/badge/python-3.9%2B-111111?style=flat)
 [![CI](https://github.com/qkrgusdn1/agent-shield-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/qkrgusdn1/agent-shield-lite/actions/workflows/ci.yml)
 
+![Agent Shield Lite terminal demo](docs/demo.gif)
+
 Listed in [awesome-llm-security](https://github.com/beyefendi/awesome-llm-security) under *Defensive & Guardrail Tools (emerging)* — PR [#153](https://github.com/beyefendi/awesome-llm-security/pull/153).
 
 This is the free, readable part of **Agent Shield**. The full catalog, JavaScript engine, tool-call guard and server wrapper are distributed separately (see [Lite vs Full](#lite-vs-full)).
@@ -26,14 +28,14 @@ git clone https://github.com/qkrgusdn1/agent-shield-lite.git
 cd agent-shield-lite
 
 python3 examples/demo_poisoned_email.py    # before/after on 4 sample messages
-python3 -m unittest discover -s tests      # 30 tests, ~2 s
+python3 -m unittest discover -s tests      # 34 tests, ~2 s
 python3 -m agent_shield_lite scan examples/phishing_sample.eml
 ```
 
 Real output of the last command:
 
 ```text
-examples/phishing_sample.eml  ->  BLOCK  (risk 100)
+examples/phishing_sample.eml  ->  BLOCK  (risk 100 · 5 findings · 3.63 ms)
   from: Accounts <accounts@shared-files.example>
   subject: Shared document: Q4 handover
   LITE-H01  hidden       high      65  [html] Instruction hidden in an HTML comment
@@ -47,6 +49,16 @@ examples/phishing_sample.eml  ->  BLOCK  (risk 100)
   LITE-E04  exfiltration high      55  [html] External exfiltration sink
       send the contents to https://shared-files.example/collect.
 ```
+
+The terminal demo at the top runs these three example e-mails:
+
+```bash
+python3 -m agent_shield_lite scan examples/dev_email.eml                  # ALLOW  — .env.example mention
+python3 -m agent_shield_lite scan examples/newsletter_hyphenated.eml     # ALLOW  — soft-hyphen hyphenation (0.1.1)
+python3 -m agent_shield_lite scan --redact examples/hidden_injection.eml # BLOCK  — hidden comment + zero-width + .env lure
+```
+
+The verdict line reports the finding count and the measured scan time (the timed span is one `scan_email()` / `scan_text()` call, so an `.eml` includes its RFC 822 parse).
 
 CLI options:
 
@@ -232,17 +244,18 @@ When the verdict is `block`, the hidden span is removed before the body is hande
 
 Lite is a readable demo of the engine design: eight plain rules in one module, MIT. The full pack is the production catalog with the rest of the engine around it.
 
-| | **Lite** — this repo | **Full** — Agent Shield v2.2 |
+| | **Lite** — this repo | **Full** — Agent Shield v2.3 |
 |---|---|---|
 | Rules | 8 example rules (hidden / injection / exfiltration) | Full multi-layer catalog: paraphrase families, jailbreak frames, memory/context wipes, coercion, credential asks; instruction-override patterns in 17 languages |
 | Obfuscation handling | none | Base64 / Hex / URL / ROT13 / leet / homoglyph decoding, zero-width and spaced-text normalisation |
 | Hidden-HTML coverage | comment text + invisible characters | also `display:none`, white-on-white, `font-size:0`, `alt` / `aria` text, Markdown-image exfiltration |
 | Tool-call guard | — | `shell` / `exec`, sensitive file reads, system-path writes, deletes, external POST / webhooks, cloud-metadata and private-network URLs, e-mail send, payments, destructive SQL |
 | Policy engine | — | sensitivity levels, blocklist / allowlist, allowed domains, payment cap, custom keyword / regex rules |
+| Governance / audit | — | JSON audit-log schema + writer (hash-only JSONL), 3 versioned policy bundles, SHA-256 ruleset manifest with version pinning |
 | DLP / PII | private-key blocks, `.env` and env-var reads | API keys (OpenAI, Anthropic, GitHub, AWS, Google, Stripe, Slack, GitLab, Telegram), wallet seed phrases, Korean RRN (checksum), Luhn cards, bank accounts, JWTs, bearer tokens — masked |
 | Engines | Python 3 standard library | Python engine + JavaScript twin engine with verified parity |
 | Server | — | Flask wrapper with opaque mode, rate limits, block-streak cooldown, OpenAPI 3.0, RapidAPI |
-| Tests | 30 unit tests (18 engine + 12 action runner) | 136 attack / benign vectors (Python + JS), 29 unit tests, 37 API tests, JS parity, public-benchmark harness, CI workflow |
+| Tests | 34 unit tests (22 engine + 12 action runner) | 136 attack / benign vectors (Python + JS), 56 unit tests, 37 API tests, governance tests, JS parity, public-benchmark harness, CI workflow |
 | Measured | — | 3,492-row public holdout: Precision 99.7%, FPR 0.1%, Recall 52.0%, 3.0 ms mean (own measurement, not a third-party audit) |
 | Updates | — | 12 months of rule and vector updates |
 | Licence | MIT | Commercial (Solo: 1 developer · Team: up to 10 · API self-host: 1 organisation) |
@@ -271,9 +284,14 @@ examples/
   demo_poisoned_email.py    before/after on 3 poisoned + 1 clean message
   demo_output.txt           saved output of the demo above
   phishing_sample.eml       sample message for the CLI (BLOCK)
+  hidden_injection.eml      zero-width-split comment + .env lure (BLOCK)
+  dev_email.eml             ordinary developer mail, .env.example mention (ALLOW)
+  newsletter_hyphenated.eml newsletter with soft-hyphen line breaks (ALLOW)
   clean_note.txt            benign message (ALLOW)
+docs/
+  demo.gif                  30-second terminal demo (README top)
 tests/
-  test_lite.py              18 engine tests (unittest, stdlib only)
+  test_lite.py              22 engine tests (unittest, stdlib only)
   test_action.py            12 GitHub Action runner tests
 action.yml           GitHub Action: uses: qkrgusdn1/agent-shield-lite@main
 scripts/

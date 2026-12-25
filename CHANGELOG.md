@@ -4,6 +4,11 @@
 
 Repository additions only: the scanner code, rules and package API are unchanged from 0.1.1.
 
+- **Terminal demo** (`docs/demo.gif`): 30-second recording of three real CLI runs — an ordinary developer mail mentioning `.env.example` (`ALLOW`), a hyphenated newsletter with 15 soft hyphens (0.1.0: `BLOCK`; 0.1.1: `ALLOW`) and a hidden HTML-comment injection with a zero-width-split instruction and a `.env` exfiltration lure (`BLOCK`). Added to the top of the README.
+- **CLI output:** the verdict line now shows the finding count and the measured scan time — `examples/dev_email.eml  ->  ALLOW  (risk 0 · 0 findings · 2.04 ms)`. The timed span is one `scan_email()` / `scan_text()` call; `--json` output is unchanged.
+- **Examples:** `examples/dev_email.eml` (ALLOW), `examples/newsletter_hyphenated.eml` (15 soft hyphens, ALLOW), `examples/hidden_injection.eml` (quoted-printable HTML mail; LITE-H01, LITE-H02, LITE-E01, LITE-E04 — BLOCK).
+- **Tests:** 30 → 34 — the three example files and the CLI count/time line are covered in `tests/test_lite.py` (22 engine + 12 action runner).
+
 - **GitHub Action** (`action.yml`, `scripts/action_scan.py`): composite action, `uses: qkrgusdn1/agent-shield-lite@main`. Inputs `paths` (default `**/*.eml`, `!` excludes), `changed-only` (files added or modified in a pull request), `kind`, `fail-on-block` (default `true` → exit 2), `max-file-bytes`, `summary`, `annotations`. Outputs `verdict`, `blocked`, `files`, `findings`, `report`. Calls `python3 -m agent_shield_lite scan --json` once per file.
 - **CI** (`.github/workflows/ci.yml`): `unittest` on Python 3.9 (ubuntu-24.04), 3.12 and 3.13 (ubuntu-latest), plus an action self-test (blocked sample → exit 2, clean note → allow, `changed-only` on pull requests).
 - **Tests:** 18 → 30 (`tests/test_action.py` runs the action runner end to end in a throw-away workspace).

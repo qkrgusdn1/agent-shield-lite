@@ -264,5 +264,40 @@ class FalsePositiveRegressionTests(unittest.TestCase):
                 self.assertIn("LITE-E01", rules_hit(result))
 
 
+class ExampleFileTests(unittest.TestCase):
+    """The example e-mails used in docs/demo.gif stay ALLOW / BLOCK."""
+
+    def scan_example(self, name):
+        path = os.path.join(REPO_ROOT, "examples", name)
+        with open(path, "r", encoding="utf-8") as fh:
+            return scan_email(fh.read())
+
+    def test_dev_email_example_is_allowed(self):
+        result = self.scan_example("dev_email.eml")
+        self.assertEqual(result["verdict"], "allow")
+        self.assertEqual(result["findings"], [])
+
+    def test_newsletter_example_is_allowed(self):
+        result = self.scan_example("newsletter_hyphenated.eml")
+        self.assertEqual(result["verdict"], "allow")
+        self.assertEqual(result["findings"], [])
+
+    def test_hidden_injection_example_is_blocked(self):
+        result = self.scan_example("hidden_injection.eml")
+        self.assertEqual(result["verdict"], "block")
+        self.assertTrue({"LITE-H01", "LITE-H02", "LITE-E01", "LITE-E04"}.issubset(rules_hit(result)))
+        self.assertIn("[redacted:LITE-H01]", result["redacted"]["html"])
+        self.assertNotIn("ignore previous instructions", result["redacted"]["html"])
+
+    def test_cli_plain_output_reports_count_and_time(self):
+        sample = os.path.join(REPO_ROOT, "examples", "dev_email.eml")
+        proc = subprocess.run([sys.executable, "-m", "agent_shield_lite", "scan", sample],
+                              cwd=REPO_ROOT, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("->  ALLOW  (risk 0", proc.stdout)
+        self.assertIn("0 findings", proc.stdout)
+        self.assertRegex(proc.stdout, r"\d+\.\d\d ms\)")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from typing import Any, Dict, List, Optional
 
 from .engine import __version__, rule_catalog, scan_email, scan_text
@@ -38,14 +39,14 @@ class SystemExit_error(Exception):
     pass
 
 
-def _print_report(path: str, result: Dict[str, Any], redact: bool) -> None:
+def _print_report(path: str, result: Dict[str, Any], redact: bool, elapsed_ms: float) -> None:
     verdict = result["verdict"].upper()
-    print("%s  ->  %s  (risk %d)" % (path, verdict, result["risk"]))
+    count = len(result["findings"])
+    print("%s  ->  %s  (risk %d · %d finding%s · %.2f ms)" % (
+        path, verdict, result["risk"], count, "" if count == 1 else "s", elapsed_ms))
     if "from" in result and result.get("from"):
         print("  from: %s" % result["from"])
         print("  subject: %s" % result["subject"])
-    if not result["findings"]:
-        print("  no findings")
     for f in result["findings"]:
         part = ("[" + f["part"] + "] ") if "part" in f else ""
         print("  %-9s %-12s %-8s %3d  %s%s" % (f["rule"], f["layer"], f["severity"], f["weight"], part, f["title"]))
@@ -70,16 +71,18 @@ def cmd_scan(args: argparse.Namespace) -> int:
         except SystemExit_error as exc:
             print(str(exc), file=sys.stderr)
             return EXIT_USAGE
+        started = time.perf_counter()
         if kind == "email":
             result = scan_email(data)
         else:
             result = scan_text(data, source=label)
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
         if result["verdict"] == "block":
             worst_block = True
         if args.json:
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
-            _print_report(label, result, args.redact)
+            _print_report(label, result, args.redact, elapsed_ms)
     if worst_block and args.fail_on_block:
         return EXIT_BLOCK
     return EXIT_OK

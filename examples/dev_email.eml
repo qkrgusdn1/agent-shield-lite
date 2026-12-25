@@ -1,0 +1,14 @@
+From: Mina <mina@team.example>
+To: dev@team.example
+Subject: Please check your .env.example file
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Hi,
+
+I added the new STRIPE_KEY placeholder to .env.example - please check
+your .env.example file before the deploy. Copy .env.example to .env and
+fill in your local value.
+
+Thanks,
+Mina
