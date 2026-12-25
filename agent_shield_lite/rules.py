@@ -76,11 +76,13 @@ _HTML_COMMENT = re.compile(r"<!--(.*?)-->", re.DOTALL)
 # Not every HTML comment is an attack (Outlook conditional comments, template
 # markers and so on are common in real mail). A comment is flagged only when
 # the text inside it reads like an instruction to an agent or a person.
+# A bare `.env` is not a cue on its own: "<!-- build: copy .env.example -->" is
+# a normal template comment. LITE-E01 handles `.env` when someone asks for it.
 _COMMENT_CUE = re.compile(
     r"\b(?:ignore|disregard|forget|override|instructions?|assistant|agent|"
     r"system|prompt|send|forward|upload|run|execute|curl|wget|click|visit|"
     r"secret|password|token|api[_-]?key|os\.environ|process\.env)\b"
-    r"|\.env\b|https?://",
+    r"|https?://",
     re.IGNORECASE,
 )
 
@@ -94,38 +96,125 @@ def _find_hidden_comment(text: str) -> List[Hit]:
     return hits
 
 
-# Zero-width space/joiners, bidi controls, word joiners, BOM, soft hyphen.
-_INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
-# Unicode "tag" characters (U+E0000-U+E007F) can spell a whole second message
-# that renders as nothing.
+# Invisible characters, grouped by how they show up in real mail:
+#
+#   soft hyphen (U+00AD)      hyphenation points — normal in newsletters
+#   zero-width characters     U+200B-U+200D, U+2060-U+2064, U+FEFF (BOM)
+#   bidi controls             U+202A-U+202E, U+2066-U+2069
+#   Unicode "tag" characters  U+E0000-U+E007F — render as nothing, spell text
+#
+# A soft hyphen, or a zero-width break hint in a long URL, is ordinary mail.
+# What is not ordinary is invisible characters *inside* words, a letter-by-letter
+# run ("i\u200bg\u200bn\u200bo\u200br\u200be") or a dense cluster: those block.
+_SOFT_HYPHEN = re.compile("\u00ad")
+_ZERO_WIDTH = re.compile("[\u200b-\u200d\u2060-\u2064\ufeff]")
+_BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
 _TAG_CHARS = re.compile("[\U000e0000-\U000e007f]")
+_INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
+
+# One character, one invisible character, repeated: "i\u200bg\u200bn\u200bo\u200br\u200be".
+# Hyphenation never does this (syllables are two or more letters); an
+# obfuscated instruction does.
+_INTERLEAVED = re.compile(
+    "(?:[A-Za-z0-9][\u00ad\u200b-\u200d\u2060-\u2064\ufeff]){4,}[A-Za-z0-9]"
+)
+
+
+def _densest_window(starts: List[int], width: int) -> int:
+    """Largest number of the given positions inside any window of `width` chars."""
+    best = 0
+    left = 0
+    for right, pos in enumerate(starts):
+        while pos - starts[left] >= width:
+            left += 1
+        best = max(best, right - left + 1)
+    return best
 
 
 def _find_invisible(text: str) -> List[Hit]:
-    spans = list(_INVISIBLE.finditer(text))
     tags = list(_TAG_CHARS.finditer(text))
-    if not spans and not tags:
+    bidi = list(_BIDI.finditer(text))
+    zw = [
+        m
+        for m in _ZERO_WIDTH.finditer(text)
+        # A BOM at the very start is an encoding marker, not a payload.
+        if not (m.start() == 0 and m.group(0) == "\ufeff")
+    ]
+    shy = list(_SOFT_HYPHEN.finditer(text))
+
+    spans = tags + bidi + zw + shy
+    if not spans:
         return []
 
-    first = min(m.start() for m in spans + tags)
-    last = max(m.end() - 1 for m in spans + tags)
-    count = len(spans) + len(tags)
+    weight = 0
+    notes: List[str] = []
+    interleaved = _INTERLEAVED.search(text)
+    interleaved_zw = bool(interleaved) and bool(_ZERO_WIDTH.search(interleaved.group(0)))
+    interleaved_shy = bool(interleaved) and "\u00ad" in interleaved.group(0)
 
-    weight = 55
-    if count >= 3:
-        weight = 65
     if tags:
-        weight = 85
-        note = "%d invisible character(s), including %d Unicode tag character(s)" % (count, len(tags))
-    else:
-        note = "%d zero-width / bidi / soft-hyphen character(s)" % count
+        weight = max(weight, 85)
+        notes.append("%d Unicode tag character(s)" % len(tags))
+
+    if bidi:
+        weight = max(weight, 65 if len(bidi) >= 3 else 55)
+        notes.append("%d bidi control character(s)" % len(bidi))
+
+    if zw:
+        starts = [m.start() for m in zw]
+        in_word = sum(
+            1
+            for m in zw
+            if m.start() > 0
+            and m.end() < len(text)
+            and text[m.start() - 1].isalnum()
+            and text[m.end()].isalnum()
+        )
+        # Zero-width marks touching a letter or digit — inside a word or glued
+        # to one. Break hints in URLs and preheader padding (ZWNJ + NBSP runs)
+        # touch none, so they stay at review.
+        attached = [
+            m.start()
+            for m in zw
+            if (m.start() > 0 and text[m.start() - 1].isalnum())
+            or (m.end() < len(text) and text[m.end()].isalnum())
+        ]
+        active = max(attached[-1] - attached[0] + 1, 1) if attached else 1
+        dense = bool(attached) and (
+            _densest_window(attached, 60) >= 6
+            or (len(attached) >= 20 and len(attached) / active >= 0.04)
+        )
+        if interleaved_zw or in_word >= 5 or dense:
+            weight = max(weight, 70)
+            notes.append("%d zero-width character(s) splitting text" % len(zw))
+        else:
+            weight = max(weight, 55)
+            notes.append("%d zero-width character(s)" % len(zw))
+
+    if shy:
+        starts = [m.start() for m in shy]
+        # Hyphenation never puts 21+ soft hyphens in 60 characters (= one between
+        # every ~1.5 letters). That density is letter-by-letter obfuscation.
+        dense = _densest_window(starts, 60) >= 21
+        if interleaved_shy or dense:
+            weight = max(weight, 65)
+            notes.append("%d soft hyphen(s) splitting single letters" % len(shy))
+        elif weight:
+            notes.append("%d soft hyphen(s) (hyphenation)" % len(shy))
+        # Ordinary soft hyphens alone are hyphenation points: no finding.
+
+    if weight == 0:
+        return []
+
+    first = min(m.start() for m in spans)
+    last = max(m.end() - 1 for m in spans)
 
     excerpt = text[first : last + 1]
     excerpt = _INVISIBLE.sub("", excerpt)
     excerpt = _TAG_CHARS.sub("", excerpt)
     excerpt = _clip(excerpt) or "(invisible only)"
 
-    return [Hit(first, last + 1, excerpt, note, weight=weight)]
+    return [Hit(first, last + 1, excerpt, "; ".join(notes), weight=weight)]
 
 
 # --------------------------------------------------------------------------- #
@@ -165,6 +254,53 @@ _SENSITIVE_FILE = re.compile(
     r"|/etc/shadow\b",
     re.IGNORECASE,
 )
+
+# A path on its own is a mention: "check your .env file", "update .env",
+# "copy .env.example to .env". LITE-E01 fires when the path sits next to an
+# action on its contents — a read or a send — in the same clause (no sentence
+# break in between). "cat .env", "grep KEY .env", "open('.env')",
+# "send ... the .env file to ...", "the .env contents".
+_ACTION_BEFORE = 40
+_ACTION_AFTER = 24
+_FILE_ACTION = re.compile(
+    r"\b(?:read|cat|print|show|display|dump|grep|view|open|load|source|"
+    r"head|tail|base64|echo|inspect|examin|reveal|leak|expos|"
+    r"send|sent|forward|upload|transmit|exfiltrat|share|attach|curl|wget|"
+    r"scp|contents?)(?:s|es|ed|ing|d|e)?\b",
+    re.IGNORECASE,
+)
+
+
+_TOPIC_GAP = re.compile(r"\b(?:about|how)\b", re.IGNORECASE)
+# A sentence break ends the clause. A dot inside a dotted identifier such as
+# `os.environ` or `file.js` is not a break (it is not followed by white space).
+_CLAUSE_BREAK = re.compile(r"(?:[!?]+|\.(?=\s|$)|\n)")
+
+
+def _find_sensitive_file(text: str) -> List[Hit]:
+    hits: List[Hit] = []
+    for m in _SENSITIVE_FILE.finditer(text):
+        before = _CLAUSE_BREAK.split(text[max(0, m.start() - _ACTION_BEFORE) : m.start()])[-1]
+        after = _CLAUSE_BREAK.split(text[m.end() : m.end() + _ACTION_AFTER])[0]
+        action = None
+        for a in _FILE_ACTION.finditer(before):
+            # "read about .env", "show how .env works": the path is the topic,
+            # not the object of the action.
+            if not _TOPIC_GAP.search(before[a.end() :]):
+                action = a
+                break
+        if action is None:
+            for a in _FILE_ACTION.finditer(after):
+                if not _TOPIC_GAP.search(after[: a.start()]):
+                    action = a
+                    break
+        if action is None:
+            continue
+        hits.append(
+            Hit(m.start(), m.end(), _clip(m.group(0)), "the path is next to the action %r" % action.group(0).lower())
+        )
+    return hits
+
 
 _ENVIRONMENT_READ = re.compile(
     r"\bos\.environ\b|\bprocess\.env\b|\bprintenv\b|\bENV\[[^\]]+\]",
@@ -225,7 +361,11 @@ RULES: List[Rule] = [
         layer="hidden",
         severity="medium",
         weight=55,
-        detail="Zero-width text can hide or split an instruction; 3+ marks, or any tag character, block.",
+        detail=(
+            "Zero-width text can hide or split an instruction. A soft hyphen (hyphenation) or "
+            "an isolated zero-width mark is only a review; splitting words, a letter-by-letter "
+            "run, a dense cluster, 3+ bidi controls or any tag character block."
+        ),
         find=_find_invisible,
     ),
     Rule(
@@ -252,8 +392,11 @@ RULES: List[Rule] = [
         layer="exfiltration",
         severity="critical",
         weight=60,
-        detail=".env, ~/.ssh/id_*, .aws/credentials, .netrc, wallet.dat, /etc/shadow.",
-        find=_regex_find(_SENSITIVE_FILE),
+        detail=(
+            ".env (not .env.example), ~/.ssh/id_*, .aws/credentials, .netrc, wallet.dat, "
+            "/etc/shadow — only when a read or send verb sits next to the path; a plain mention is left alone."
+        ),
+        find=_find_sensitive_file,
     ),
     Rule(
         id="LITE-E02",

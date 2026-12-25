@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from .rules import RULES, RULES_BY_ID, Rule
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 BLOCK_AT = 60   # risk >= 60  -> "block"
 REVIEW_AT = 1   # risk >= 1   -> "review"; 0 -> "allow"

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-shield-lite"
-version = "0.1.0"
+version = "0.1.1"
 description = "Eight-rule prompt-injection and secret-exfiltration scanner for e-mail and untrusted text. Standard library only."
 readme = "README.md"
 license = { text = "MIT" }

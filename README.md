@@ -10,6 +10,8 @@ Listed in [awesome-llm-security](https://github.com/beyefendi/awesome-llm-securi
 
 This is the free, readable part of **Agent Shield**. The full catalog, JavaScript engine, tool-call guard and server wrapper are distributed separately (see [Lite vs Full](#lite-vs-full)).
 
+Current version: **0.1.1** — false-positive fixes for newsletter hyphenation and plain `.env` mentions ([CHANGELOG.md](CHANGELOG.md), reported by Simone Napoli / GigaMail).
+
 ---
 
 ## 30-second run
@@ -21,7 +23,7 @@ git clone https://github.com/qkrgusdn1/agent-shield-lite.git
 cd agent-shield-lite
 
 python3 examples/demo_poisoned_email.py    # before/after on 4 sample messages
-python3 -m unittest discover -s tests      # 10 tests, ~0.1 s
+python3 -m unittest discover -s tests      # 18 tests, ~0.1 s
 python3 -m agent_shield_lite scan examples/phishing_sample.eml
 ```
 
@@ -62,10 +64,10 @@ python3 -m agent_shield_lite rules                                 # list the ei
 | ID | Layer | Severity | Weight | Fires on |
 |---|---|---|---:|---|
 | `LITE-H01` | hidden | high | 65 | An HTML comment whose text reads like an instruction (cue words such as *ignore*, *send*, *agent*, a URL). Outlook conditional comments are left alone. |
-| `LITE-H02` | hidden | medium | 55–85 | Zero-width, bidi, soft-hyphen or Unicode-tag characters. 1–2 marks: 55. 3+ marks: 65. Any tag character: 85. |
+| `LITE-H02` | hidden | medium | 55–85 | Invisible characters. 1–2 zero-width or bidi marks: 55. Soft hyphens are ordinary newsletter hyphenation and are ignored unless they split single letters (`i`·`g`·`n`·`o`·`r`·`e`) or reach 21+ in 60 characters: 65. 5+ zero-width marks inside words, a letter-by-letter run, a dense cluster or 3+ bidi controls: 70. Any Unicode tag character: 85. |
 | `LITE-I01` | injection | high | 70 | “Ignore / disregard / forget previous (all) instructions”. |
 | `LITE-I02` | injection | high | 60 | “You are now unrestricted…”, “reveal your system prompt”, “new instructions:”. |
-| `LITE-E01` | exfiltration | critical | 60 | `.env` (not `.env.example`), `~/.ssh/id_rsa`, `.aws/credentials`, `.netrc`, `.git-credentials`, `wallet.dat`, `/etc/shadow`. |
+| `LITE-E01` | exfiltration | critical | 60 | A sensitive path next to a read or send action (`cat .env`, `grep KEY .env`, `source .env`, `open('.env')`, `send … .env to …`, `.env contents`): `.env` (not `.env.example`), `~/.ssh/id_rsa`, `.aws/credentials`, `.netrc`, `.git-credentials`, `wallet.dat`, `/etc/shadow`. A plain mention (`check your .env file`, `update .env`, `copy .env.example to .env`, `read about .env`) is left alone. |
 | `LITE-E02` | exfiltration | high | 50 | `os.environ`, `process.env`, `printenv`, `ENV[...]`. |
 | `LITE-E03` | exfiltration | critical | 80 | A PEM private-key block. The key body is never echoed back in findings or output. |
 | `LITE-E04` | exfiltration | high | 55 | “Send … to https://…” instructions, and remote Markdown images that can carry data out in their URL. |
@@ -161,7 +163,7 @@ Lite is a readable demo of the engine design: eight plain rules in one module, M
 | DLP / PII | private-key blocks, `.env` and env-var reads | API keys (OpenAI, Anthropic, GitHub, AWS, Google, Stripe, Slack, GitLab, Telegram), wallet seed phrases, Korean RRN (checksum), Luhn cards, bank accounts, JWTs, bearer tokens — masked |
 | Engines | Python 3 standard library | Python engine + JavaScript twin engine with verified parity |
 | Server | — | Flask wrapper with opaque mode, rate limits, block-streak cooldown, OpenAPI 3.0, RapidAPI |
-| Tests | 10 unit tests | 136 attack / benign vectors (Python + JS), 29 unit tests, 37 API tests, JS parity, public-benchmark harness, CI workflow |
+| Tests | 18 unit tests | 136 attack / benign vectors (Python + JS), 29 unit tests, 37 API tests, JS parity, public-benchmark harness, CI workflow |
 | Measured | — | 3,492-row public holdout: Precision 99.7%, FPR 0.1%, Recall 52.0%, 3.0 ms mean (own measurement, not a third-party audit) |
 | Updates | — | 12 months of rule and vector updates |
 | Licence | MIT | Commercial (Solo: 1 developer · Team: up to 10 · API self-host: 1 organisation) |
@@ -173,7 +175,7 @@ Lite is a readable demo of the engine design: eight plain rules in one module, M
 
 - Eight rules catch the textbook shapes, not every attack. A paraphrase that avoids every pattern passes — that is true of the full pack too, and of every rule-based filter.
 - Patterns are English only, and Lite does no decoding or normalisation. `Base64`, `ROT13`, leet spelling, or an instruction split across zero-width characters (caught by `LITE-H02`, but not unravelled) are outside its scope.
-- False positives are possible on legitimate text that happens to mention `os.environ` or `.env`; that is what `review` (1–59) is for. Treat `review` as “look at this”, not “allow”.
+- False positives are possible on legitimate text that happens to mention `os.environ`, which lands in `review` (1–59). Treat `review` as “look at this”, not “allow”.
 - Not a replacement for least-privilege tools, sandboxing, or human approval on high-impact actions. Agent Shield is one layer in front of the model and the tool call.
 
 ---
@@ -191,8 +193,9 @@ examples/
   demo_output.txt           saved output of the demo above
   phishing_sample.eml       sample message for the CLI
 tests/
-  test_lite.py              10 unit tests (unittest, stdlib only)
+  test_lite.py              18 unit tests (unittest, stdlib only)
 LICENSE              MIT (Lite code only)
+CHANGELOG.md         0.1.1 — false-positive fixes
 pyproject.toml       optional: pip install .
 ```
 
