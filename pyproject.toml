@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,15 +7,25 @@ name = "agent-shield-lite"
 version = "0.1.1"
 description = "Eight-rule prompt-injection and secret-exfiltration scanner for e-mail and untrusted text. Standard library only."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 authors = [{ name = "Hyunwoo Park" }]
 keywords = ["prompt-injection", "llm-security", "email", "firewall", "dlp"]
 classifiers = [
-  "License :: OSI Approved :: MIT License",
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
   "Topic :: Security",
 ]
+
+[project.urls]
+Homepage = "https://github.com/qkrgusdn1/agent-shield-lite"
+Repository = "https://github.com/qkrgusdn1/agent-shield-lite"
+Issues = "https://github.com/qkrgusdn1/agent-shield-lite/issues"
+Changelog = "https://github.com/qkrgusdn1/agent-shield-lite/blob/main/CHANGELOG.md"
 
 [project.scripts]
 agent-shield-lite = "agent_shield_lite.cli:main"

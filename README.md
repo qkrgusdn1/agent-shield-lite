@@ -3,14 +3,14 @@
 Eight deterministic rules that flag hidden prompt injection and secret-exfiltration lures in e-mail and untrusted text before an AI agent reads them. Python 3 standard library only — no model, no API key, no network.
 
 [![awesome-llm-security](https://img.shields.io/badge/awesome--llm--security-listed-111111?style=flat)](https://github.com/beyefendi/awesome-llm-security/pull/153)
-[![license](https://img.shields.io/badge/license-MIT-111111?style=flat)](LICENSE)
+[![license](https://img.shields.io/badge/license-MIT-111111?style=flat)](https://github.com/qkrgusdn1/agent-shield-lite/blob/main/LICENSE)
 ![python](https://img.shields.io/badge/python-3.9%2B-111111?style=flat)
 
 Listed in [awesome-llm-security](https://github.com/beyefendi/awesome-llm-security) under *Defensive & Guardrail Tools (emerging)* — PR [#153](https://github.com/beyefendi/awesome-llm-security/pull/153).
 
 This is the free, readable part of **Agent Shield**. The full catalog, JavaScript engine, tool-call guard and server wrapper are distributed separately (see [Lite vs Full](#lite-vs-full)).
 
-Current version: **0.1.1** — false-positive fixes for newsletter hyphenation and plain `.env` mentions ([CHANGELOG.md](CHANGELOG.md), reported by Simone Napoli / GigaMail).
+Current version: **0.1.1** — false-positive fixes for newsletter hyphenation and plain `.env` mentions ([CHANGELOG.md](https://github.com/qkrgusdn1/agent-shield-lite/blob/main/CHANGELOG.md), reported by Simone Napoli / GigaMail).
 
 ---
 
@@ -203,4 +203,4 @@ pyproject.toml       optional: pip install .
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE). The licence covers the Lite demo code in this repository only; the full Agent Shield catalog and engines are licensed separately.
+MIT — see [LICENSE](https://github.com/qkrgusdn1/agent-shield-lite/blob/main/LICENSE). The licence covers the Lite demo code in this repository only; the full Agent Shield catalog and engines are licensed separately.
