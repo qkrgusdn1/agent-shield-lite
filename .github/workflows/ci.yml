@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    name: unittest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.9', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run the unit and action tests
+        run: python -m unittest discover -s tests -v
+
+  action-selftest:
+    name: action self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan the sample e-mail (report only)
+        id: sample
+        uses: ./
+        with:
+          paths: examples/phishing_sample.eml
+          fail-on-block: false
+
+      - name: Check the action outputs
+        env:
+          VERDICT: ${{ steps.sample.outputs.verdict }}
+          BLOCKED: ${{ steps.sample.outputs.blocked }}
+          FILES: ${{ steps.sample.outputs.files }}
+          FINDINGS: ${{ steps.sample.outputs.findings }}
+          REPORT: ${{ steps.sample.outputs.report }}
+        run: |
+          set -euo pipefail
+          echo "verdict=$VERDICT blocked=$BLOCKED files=$FILES findings=$FINDINGS report=$REPORT"
+          test "$VERDICT" = "block"
+          test "$BLOCKED" = "true"
+          test "$FILES" = "1"
+          test "$FINDINGS" -ge 1
+          test -s "$REPORT"
+          python3 -c "import json, sys; r = json.load(open(sys.argv[1], encoding='utf-8')); assert r['verdict'] == 'block' and r['results'][0]['path'] == 'examples/phishing_sample.eml'" "$REPORT"
+
+      - name: Strict run must fail on the blocked file
+        id: strict
+        continue-on-error: true
+        uses: ./
+        with:
+          paths: examples/phishing_sample.eml
+
+      - name: Check that the strict run failed
+        run: |
+          set -euo pipefail
+          test "${{ steps.strict.outcome }}" = "failure"
+          echo "strict run failed as expected (exit 2)"
+
+      - name: Clean note stays allow
+        id: clean
+        uses: ./
+        with:
+          paths: examples/clean_note.txt
+
+      - name: Check the clean run
+        env:
+          VERDICT: ${{ steps.clean.outputs.verdict }}
+          BLOCKED: ${{ steps.clean.outputs.blocked }}
+        run: |
+          set -euo pipefail
+          test "$VERDICT" = "allow"
+          test "$BLOCKED" = "false"
+
+  changed-only-selftest:
+    name: changed-only self-test (pull requests)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan the .eml and .txt files changed in this pull request
+        uses: ./
+        with:
+          changed-only: true
+          paths: |
+            **/*.eml
+            **/*.txt
+          fail-on-block: false
