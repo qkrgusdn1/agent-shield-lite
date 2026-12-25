@@ -5,12 +5,15 @@ Eight deterministic rules that flag hidden prompt injection and secret-exfiltrat
 [![awesome-llm-security](https://img.shields.io/badge/awesome--llm--security-listed-111111?style=flat)](https://github.com/beyefendi/awesome-llm-security/pull/153)
 [![license](https://img.shields.io/badge/license-MIT-111111?style=flat)](https://github.com/qkrgusdn1/agent-shield-lite/blob/main/LICENSE)
 ![python](https://img.shields.io/badge/python-3.9%2B-111111?style=flat)
+[![CI](https://github.com/qkrgusdn1/agent-shield-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/qkrgusdn1/agent-shield-lite/actions/workflows/ci.yml)
 
 Listed in [awesome-llm-security](https://github.com/beyefendi/awesome-llm-security) under *Defensive & Guardrail Tools (emerging)* — PR [#153](https://github.com/beyefendi/awesome-llm-security/pull/153).
 
 This is the free, readable part of **Agent Shield**. The full catalog, JavaScript engine, tool-call guard and server wrapper are distributed separately (see [Lite vs Full](#lite-vs-full)).
 
 Current version: **0.1.1** — false-positive fixes for newsletter hyphenation and plain `.env` mentions ([CHANGELOG.md](https://github.com/qkrgusdn1/agent-shield-lite/blob/main/CHANGELOG.md), reported by Simone Napoli / GigaMail).
+
+Also runs as a GitHub Action: [Add to your repo (60 seconds)](#add-to-your-repo-60-seconds).
 
 ---
 
@@ -23,7 +26,7 @@ git clone https://github.com/qkrgusdn1/agent-shield-lite.git
 cd agent-shield-lite
 
 python3 examples/demo_poisoned_email.py    # before/after on 4 sample messages
-python3 -m unittest discover -s tests      # 18 tests, ~0.1 s
+python3 -m unittest discover -s tests      # 30 tests, ~2 s
 python3 -m agent_shield_lite scan examples/phishing_sample.eml
 ```
 
@@ -56,6 +59,82 @@ python3 -m agent_shield_lite rules                                 # list the ei
 ```
 
 `--kind auto` (the default) parses `.eml` files as e-mail (subject, plain-text and HTML parts) and everything else as text.
+
+---
+
+## Add to your repo (60 seconds)
+
+### GitHub Action
+
+Create `.github/workflows/agent-shield.yml`:
+
+```yaml
+name: Agent Shield Lite
+
+on: [pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: qkrgusdn1/agent-shield-lite@main
+        with:
+          changed-only: true
+          paths: |
+            **/*.eml
+            **/*.txt
+```
+
+The action runs `python3 -m agent_shield_lite scan --json` on every file that matches `paths` — with `changed-only: true`, only the files added or modified in the pull request. It prints one line per file, writes a job summary, annotates blocked files in the log, and exits 2 when a file is blocked. `fetch-depth: 0` is what `changed-only` needs to diff against the pull request base.
+
+Leave out `changed-only` to scan everything that matches `paths` (default `**/*.eml`) on any event, including `push`. A line starting with `!` excludes:
+
+```yaml
+      - uses: qkrgusdn1/agent-shield-lite@main
+        with:
+          paths: |
+            **/*.eml
+            fixtures/**/*.txt
+            !fixtures/legacy/**
+```
+
+### Badge (optional)
+
+Paste into your README once the workflow is in place:
+
+```markdown
+[![Protected by Agent Shield Lite](https://img.shields.io/badge/Protected_by-Agent_Shield_Lite-111111?style=flat)](https://github.com/qkrgusdn1/agent-shield-lite)
+```
+
+### Inputs
+
+| Input | Default | What it does |
+|---|---|---|
+| `paths` | `**/*.eml` | Files, directories or glob patterns to scan, one per line. A line starting with `!` excludes. |
+| `changed-only` | `false` | On a `pull_request` event, scan only the files added or modified in the PR (intersected with `paths`). Needs `fetch-depth: 0` on `actions/checkout`. |
+| `kind` | `auto` | `auto` (`.eml` as e-mail, everything else as text), `email`, or `text`. |
+| `fail-on-block` | `true` | Exit 2 (fail the step) when at least one file is `block`. |
+| `max-file-bytes` | `1048576` | Larger files are skipped. Binary files (NUL byte) are always skipped. |
+| `summary` | `true` | Write the results table to the job summary. |
+| `annotations` | `true` | `::error` / `::warning` annotations for blocked and review files. |
+
+### Outputs (from the step's `id`)
+
+| Output | Example | Meaning |
+|---|---|---|
+| `verdict` | `block` | Worst verdict across the scanned files: `block`, `review`, `allow`, or `none` when no file matched. |
+| `blocked` | `true` | `true` when at least one file is blocked. |
+| `files` | `2` | Number of files scanned. |
+| `findings` | `5` | Total findings. |
+| `report` | `/home/runner/work/_temp/agent-shield-lite-report.json` | JSON report: per-file verdict, risk and findings, plus skipped files. |
+
+**Exit codes:** `0` — done (including a `block` with `fail-on-block: false`); `2` — a file was blocked and `fail-on-block` is on; `1` — configuration error (unknown `kind`, `changed-only` without full history, CLI failure).
 
 ---
 
@@ -163,7 +242,7 @@ Lite is a readable demo of the engine design: eight plain rules in one module, M
 | DLP / PII | private-key blocks, `.env` and env-var reads | API keys (OpenAI, Anthropic, GitHub, AWS, Google, Stripe, Slack, GitLab, Telegram), wallet seed phrases, Korean RRN (checksum), Luhn cards, bank accounts, JWTs, bearer tokens — masked |
 | Engines | Python 3 standard library | Python engine + JavaScript twin engine with verified parity |
 | Server | — | Flask wrapper with opaque mode, rate limits, block-streak cooldown, OpenAPI 3.0, RapidAPI |
-| Tests | 18 unit tests | 136 attack / benign vectors (Python + JS), 29 unit tests, 37 API tests, JS parity, public-benchmark harness, CI workflow |
+| Tests | 30 unit tests (18 engine + 12 action runner) | 136 attack / benign vectors (Python + JS), 29 unit tests, 37 API tests, JS parity, public-benchmark harness, CI workflow |
 | Measured | — | 3,492-row public holdout: Precision 99.7%, FPR 0.1%, Recall 52.0%, 3.0 ms mean (own measurement, not a third-party audit) |
 | Updates | — | 12 months of rule and vector updates |
 | Licence | MIT | Commercial (Solo: 1 developer · Team: up to 10 · API self-host: 1 organisation) |
@@ -191,11 +270,18 @@ agent_shield_lite/
 examples/
   demo_poisoned_email.py    before/after on 3 poisoned + 1 clean message
   demo_output.txt           saved output of the demo above
-  phishing_sample.eml       sample message for the CLI
+  phishing_sample.eml       sample message for the CLI (BLOCK)
+  clean_note.txt            benign message (ALLOW)
 tests/
-  test_lite.py              18 unit tests (unittest, stdlib only)
+  test_lite.py              18 engine tests (unittest, stdlib only)
+  test_action.py            12 GitHub Action runner tests
+action.yml           GitHub Action: uses: qkrgusdn1/agent-shield-lite@main
+scripts/
+  action_scan.py     runner for the action (calls the CLI once per file)
+.github/workflows/
+  ci.yml             unittest on Python 3.9 / 3.12 / 3.13 + action self-test
 LICENSE              MIT (Lite code only)
-CHANGELOG.md         0.1.1 — false-positive fixes
+CHANGELOG.md         0.1.1 — false-positive fixes; [Unreleased] — GitHub Action
 pyproject.toml       optional: pip install .
 ```
 

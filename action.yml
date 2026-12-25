@@ -1,0 +1,80 @@
+name: Agent Shield Lite
+description: Scan e-mail and untrusted text files for prompt-injection and secret-exfiltration lures. 8 rules, stdlib only.
+author: Hyunwoo Park
+
+branding:
+  icon: shield
+  color: gray-dark
+
+inputs:
+  paths:
+    description: >-
+      Files, directories or glob patterns to scan, one per line. Prefix a line
+      with ! to exclude it. Default: **/*.eml
+    required: false
+    default: '**/*.eml'
+  changed-only:
+    description: >-
+      Limit the scan to files added or modified in a pull request. Needs
+      actions/checkout with fetch-depth: 0. Ignored on non-PR events.
+    required: false
+    default: 'false'
+  kind:
+    description: >-
+      How to parse each file: auto (.eml as e-mail, everything else as text),
+      email, or text.
+    required: false
+    default: 'auto'
+  fail-on-block:
+    description: >-
+      Exit 2 (fail the step) when at least one file is blocked.
+    required: false
+    default: 'true'
+  max-file-bytes:
+    description: >-
+      Skip files larger than this many bytes. Binary files are always skipped.
+    required: false
+    default: '1048576'
+  summary:
+    description: Write a markdown table to the GitHub job summary.
+    required: false
+    default: 'true'
+  annotations:
+    description: >-
+      Annotate blocked (error) and review (warning) files in the Actions log.
+    required: false
+    default: 'true'
+
+outputs:
+  verdict:
+    description: 'Worst verdict across the scanned files: block, review, allow, or none (no files matched).'
+    value: ${{ steps.scan.outputs.verdict }}
+  blocked:
+    description: 'true when at least one file was blocked.'
+    value: ${{ steps.scan.outputs.blocked }}
+  files:
+    description: 'Number of files scanned.'
+    value: ${{ steps.scan.outputs.files }}
+  findings:
+    description: 'Total number of findings across the scanned files.'
+    value: ${{ steps.scan.outputs.findings }}
+  report:
+    description: 'Path to the JSON report (per-file results, findings, skipped files).'
+    value: ${{ steps.scan.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - id: scan
+      name: Agent Shield Lite scan
+      shell: bash
+      env:
+        ASL_PATHS: ${{ inputs['paths'] }}
+        ASL_CHANGED_ONLY: ${{ inputs['changed-only'] }}
+        ASL_KIND: ${{ inputs['kind'] }}
+        ASL_FAIL_ON_BLOCK: ${{ inputs['fail-on-block'] }}
+        ASL_MAX_FILE_BYTES: ${{ inputs['max-file-bytes'] }}
+        ASL_SUMMARY: ${{ inputs['summary'] }}
+        ASL_ANNOTATIONS: ${{ inputs['annotations'] }}
+      run: |
+        python3 "$GITHUB_ACTION_PATH/scripts/action_scan.py"
