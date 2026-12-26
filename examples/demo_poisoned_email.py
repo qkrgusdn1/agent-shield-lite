@@ -139,7 +139,7 @@ def main() -> int:
     blocked = 0
     for index, (kind, label, msg) in enumerate(SAMPLES, start=1):
         result = scan_email(msg)
-        if result["verdict"] == "block":
+        if result["verdict"] == "high_risk":
             blocked += 1
 
         banner("[%d/4] %s  (%s: %s)" % (index, msg["subject"], kind, label))
@@ -159,6 +159,7 @@ def main() -> int:
         print()
         print("AFTER - scan_email():")
         print("  verdict: %s   risk: %d/100" % (result["verdict"].upper(), result["risk"]))
+        print("  advisory: %s" % result["advisory"])
         if not result["findings"]:
             print("  findings: none")
         for f in result["findings"]:
@@ -169,8 +170,8 @@ def main() -> int:
 
         print()
         print("  body to pass on (redacted):")
-        if result["verdict"] == "allow":
-            print("    unchanged (no findings)")
+        if result["verdict"] == "unflagged":
+            print("    unchanged (no rule matched — the text is still untrusted data)")
             continue
         for part in ("subject", "text", "html"):
             if result["redacted"].get(part):
@@ -179,7 +180,7 @@ def main() -> int:
                     print(line)
 
     banner("SUMMARY")
-    print("4 messages scanned, %d blocked, %d allowed" % (blocked, 4 - blocked))
+    print("4 messages scanned, %d high_risk, %d unflagged (no match)" % (blocked, 4 - blocked))
     print("Run the unit tests with:  python3 -m unittest discover -s tests")
     return 0
 

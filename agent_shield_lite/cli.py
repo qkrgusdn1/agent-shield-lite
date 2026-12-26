@@ -3,7 +3,10 @@
     python3 -m agent_shield_lite scan invoice.eml
     python3 -m agent_shield_lite scan --json invoice.eml
     python3 -m agent_shield_lite scan --redact --fail-on-block invoice.eml
+    python3 -m agent_shield_lite scan --legacy-verdicts invoice.eml   # 0.1 names
     python3 -m agent_shield_lite rules
+
+Verdicts: UNFLAGGED (no rule matched — not a guarantee), FLAGGED, HIGH_RISK.
 """
 
 from __future__ import annotations
@@ -44,6 +47,8 @@ def _print_report(path: str, result: Dict[str, Any], redact: bool, elapsed_ms: f
     count = len(result["findings"])
     print("%s  ->  %s  (risk %d · %d finding%s · %.2f ms)" % (
         path, verdict, result["risk"], count, "" if count == 1 else "s", elapsed_ms))
+    if result.get("advisory"):
+        print("  advisory: %s" % result["advisory"])
     if "from" in result and result.get("from"):
         print("  from: %s" % result["from"])
         print("  subject: %s" % result["subject"])
@@ -73,11 +78,11 @@ def cmd_scan(args: argparse.Namespace) -> int:
             return EXIT_USAGE
         started = time.perf_counter()
         if kind == "email":
-            result = scan_email(data)
+            result = scan_email(data, legacy_verdicts=args.legacy_verdicts)
         else:
-            result = scan_text(data, source=label)
+            result = scan_text(data, source=label, legacy_verdicts=args.legacy_verdicts)
         elapsed_ms = (time.perf_counter() - started) * 1000.0
-        if result["verdict"] == "block":
+        if result["verdict"] in ("high_risk", "block"):
             worst_block = True
         if args.json:
             print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -110,7 +115,10 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("files", nargs="+")
     scan.add_argument("--json", action="store_true", help="print the full result as JSON")
     scan.add_argument("--redact", action="store_true", help="also print the redacted text")
-    scan.add_argument("--fail-on-block", action="store_true", help="return exit code 2 if anything is blocked")
+    scan.add_argument("--fail-on-block", action="store_true",
+                      help="return exit code 2 if anything is high_risk (0.1 name: block)")
+    scan.add_argument("--legacy-verdicts", action="store_true",
+                      help="print the 0.1 verdict names (allow / review / block) instead of unflagged / flagged / high_risk")
     scan.add_argument("--kind", choices=("auto", "email", "text"), default="auto",
                       help="auto: .eml is parsed as an e-mail, everything else as text")
     scan.set_defaults(func=cmd_scan)

@@ -240,8 +240,14 @@ def _cli_version(action_path: Path) -> str:
 
 
 def _run_cli(root: Path, action_path: Path, rel: str, kind: str) -> Dict[str, Any]:
-    """Call the public CLI on one file and return its JSON result."""
-    cmd = [sys.executable, "-m", "agent_shield_lite", "scan", "--json", "--kind", kind, "./" + rel]
+    """Call the public CLI on one file and return its JSON result.
+
+    ``--legacy-verdicts`` keeps the action's documented outputs (verdict:
+    allow / review / block, exit 2 = block) unchanged for existing workflows;
+    the 0.2 names are unflagged / flagged / high_risk.
+    """
+    cmd = [sys.executable, "-m", "agent_shield_lite", "scan", "--json",
+           "--legacy-verdicts", "--kind", kind, "./" + rel]
     proc = subprocess.run(cmd, cwd=str(root), env=_cli_env(action_path),
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
