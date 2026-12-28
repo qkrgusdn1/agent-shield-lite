@@ -22,6 +22,11 @@ dist/
 *.bak
 *.tmp
 
+# aegis-shield runtime state (ledger, kill switch, approvals, snapshots)
+.aegis_run/
+benchmark_200/_run/
+bench/_disk_run/
+
 # Editors and OS
 .idea/
 .vscode/

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0 — 2026-12-28
+
+Adds the **aegis-shield v1.0.0** 10-layer core to this repository as the `aegis_shield` package. The `agent_shield_lite` 0.2.0 API, CLI and GitHub Action are unchanged.
+
+- **New package `aegis_shield` (1.0.0)** — one wrapped tool call passes through ten deterministic, fail-closed layers: L1 inbound normalization / prompt-injection shield · L2 policy gate + static checks · L3 outbound leak shield · L4 SHA-256 hash-chained ledger + kill switch · L5 capability tokens · L6 sandbox + SSRF guard · L7 deterministic verifier · L8 rate limits / circuit breaker / budgets · L9 HITL approval + snapshot/rollback · L10 behaviour drift monitor. Public API: `AegisShield`, `evaluate`, `call_tool`, `verify`, `killswitch`; CLI `python3 -m aegis_shield {scan,gate,verify,killswitch,selftest,benchmark}`; `aegis-shield` console script.
+- **Adapters** (`adapters/`, stdlib only): OpenAI Agents hook, LangChain wrapper, MCP stdio proxy, Claude Code `PreToolUse` hook — each with an end-to-end `--selftest` (9/9 · 10/10 · 13/13 · 20/20).
+- **Hardening** — fuzzing / red-team suite `tests/test_fuzz_redteam.py` (730 cases: F1 shell 130 · F2 inbound 220 · F3 SSRF 126 · F4 path 54 · F5 outbound 113 · F6 ledger/kill switch 34 · F7 limits/fail-closed 43 · F8 benchmark 10) found and fixed **34** bypass / false-positive / crash issues.
+- **Tests** — 41 → 114 (`python3 -m unittest discover -s tests`): 73 aegis-shield tests (integration 10, v0.2 regression 7, 10-layer 30, adapter E2E 3, fuzz 23 methods / 730 cases) plus the existing 41 Lite tests.
+- **Benchmark** — `benchmark_200/` regression stays TP 100 · FN 0 · FP 0 · TN 100 · hard_FP 0 · 0 reason mismatches; built-in `selftest` 18/18.
+- **Docs** — `docs/aegis/` (README_EN, README_KO, SECURITY, THREAT_MODEL, CHANGELOG). `pyproject.toml` now ships both packages (`agent_shield_lite`, `aegis_shield`); README reorganised around both packages.
+- Details: [docs/aegis/CHANGELOG.md](docs/aegis/CHANGELOG.md).
+
 ## 0.2.0 — 2026-12-26
 
 Verdicts now say only what a pattern scan can promise.

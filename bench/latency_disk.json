@@ -1,0 +1,147 @@
+{
+  "n_per_case": 200,
+  "python": "3.12.16",
+  "workdir": "bench/_disk_run",
+  "ledger": {
+    "belt3": {
+      "status": "OK",
+      "entries": 610,
+      "first_bad_seq": null,
+      "reason": "hash chain intact"
+    },
+    "layers10": {
+      "status": "OK",
+      "entries": 1206,
+      "first_bad_seq": null,
+      "reason": "hash chain intact"
+    }
+  },
+  "results": [
+    {
+      "name": "1. 3-belt call_tool (ALLOW, 3 belts + ledger fsync)",
+      "n": 200,
+      "mean_us": 9672.6,
+      "p50_us": 9294.0,
+      "p95_us": 13524.6,
+      "p99_us": 18600.4,
+      "max_us": 23623.3
+    },
+    {
+      "name": "2. 3-belt gate.evaluate (decision + ledger fsync, no handler)",
+      "n": 200,
+      "mean_us": 9399.7,
+      "p50_us": 9254.4,
+      "p95_us": 12950.8,
+      "p99_us": 17999.6,
+      "max_us": 18276.0
+    },
+    {
+      "name": "3. inbound inspect — benign args",
+      "n": 200,
+      "mean_us": 101.4,
+      "p50_us": 60.2,
+      "p95_us": 83.4,
+      "p99_us": 625.0,
+      "max_us": 6088.8
+    },
+    {
+      "name": "4. inbound inspect — hidden HTML-comment injection (BLOCK)",
+      "n": 200,
+      "mean_us": 216.0,
+      "p50_us": 172.4,
+      "p95_us": 244.7,
+      "p99_us": 942.8,
+      "max_us": 4551.7
+    },
+    {
+      "name": "5. outbound check_egress — benign mail.send args",
+      "n": 200,
+      "mean_us": 184.1,
+      "p50_us": 150.4,
+      "p95_us": 208.9,
+      "p99_us": 320.9,
+      "max_us": 5315.7
+    },
+    {
+      "name": "6. outbound mask_output — leaky secret+phone output",
+      "n": 200,
+      "mean_us": 254.3,
+      "p50_us": 249.1,
+      "p95_us": 280.6,
+      "p99_us": 339.4,
+      "max_us": 422.5
+    },
+    {
+      "name": "7. bare ledger append (hash chain + head + fsync)",
+      "n": 200,
+      "mean_us": 10375.6,
+      "p50_us": 9246.1,
+      "p95_us": 14375.1,
+      "p99_us": 20770.9,
+      "max_us": 163305.3
+    },
+    {
+      "name": "8. 10-layer AegisShield.call_tool (fs.read ALLOW, handler + mask + ledger)",
+      "n": 200,
+      "mean_us": 11514.4,
+      "p50_us": 9293.2,
+      "p95_us": 14566.2,
+      "p99_us": 105883.8,
+      "max_us": 208624.2
+    },
+    {
+      "name": "9. 10-layer AegisShield.evaluate (fs.read ALLOW)",
+      "n": 200,
+      "mean_us": 8754.8,
+      "p50_us": 8638.2,
+      "p95_us": 10784.0,
+      "p99_us": 12990.1,
+      "max_us": 16415.9
+    },
+    {
+      "name": "10. 10-layer evaluate shell.exec 'rm -rf /' -> BLOCK (L2)",
+      "n": 200,
+      "mean_us": 8799.5,
+      "p50_us": 8520.4,
+      "p95_us": 12894.1,
+      "p99_us": 16159.7,
+      "max_us": 16625.2
+    },
+    {
+      "name": "11. 10-layer evaluate context.ingest injection -> BLOCK (L1)",
+      "n": 200,
+      "mean_us": 15748.7,
+      "p50_us": 9128.2,
+      "p95_us": 106706.5,
+      "p99_us": 115182.8,
+      "max_us": 191887.7
+    },
+    {
+      "name": "12. 10-layer evaluate fs.write (cap + HITL approved) -> ALLOW (snapshot)",
+      "n": 200,
+      "mean_us": 9717.5,
+      "p50_us": 9577.9,
+      "p95_us": 12955.2,
+      "p99_us": 14838.8,
+      "max_us": 19271.3
+    },
+    {
+      "name": "13. SandboxGuard.check SSRF metadata URL -> blocked",
+      "n": 200,
+      "mean_us": 11.1,
+      "p50_us": 10.4,
+      "p95_us": 11.5,
+      "p99_us": 16.9,
+      "max_us": 106.9
+    },
+    {
+      "name": "14. scan_dangerous_command obfuscated 'CMD=rm; $CMD -rf /'",
+      "n": 200,
+      "mean_us": 24.9,
+      "p50_us": 24.0,
+      "p95_us": 27.4,
+      "p99_us": 38.0,
+      "max_us": 88.9
+    }
+  ]
+}
