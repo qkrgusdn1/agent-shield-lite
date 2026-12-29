@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — docs (2026-12-29)
+
+Documentation-only restructure; no code changes, version stays 1.0.1.
+
+- README and `docs/aegis/README_EN.md`: new headline (“Stop AI agents before dangerous tool calls execute.”), a product/licence table that separates the MIT packages from the paid **Agent Shield Full 2.3** Gumroad pack (and says where they overlap), a real ALLOW / BLOCK / HOLD / TAMPERED output table, a 30-second MCP Quickstart, and scope-exact benchmark and latency notes (the 200-case benchmark runs the three-belt L1–L4 API; 0.547 ms is tmpfs, 11.514 ms with disk + fsync; 137 tests = 96 aegis + 41 Lite; `pip install .` omits `adapters/`, `benchmark_200/`, `docs/`).
+- New `docs/aegis/RESIDUAL_RISK.md` — the 20 open audit findings (A07–A26) with ID / severity / attack surface / reproduction / impact / mitigation / status / planned fix, plus the private-reporting path.
+- New `.github/ISSUE_TEMPLATE/red_team_challenge.md` — public report form for false positives and already-listed items.
+
 ## 1.0.1 — 2026-12-29
 
 Security patch for the **aegis-shield v1.0.1** 10-layer core: six findings from the 2026-12-29 red-team audit (A01–A06) are fixed and the docs are aligned with actual behaviour. The `agent_shield_lite` 0.2.0 API, CLI and GitHub Action are unchanged.

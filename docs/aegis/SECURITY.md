@@ -21,7 +21,8 @@
   (lone surrogate 원장 누락·크래시, dict 키/bytes 인젝션 미검사, 비표준 경로 키, `hitl_default_quorum` 무시,
   예외 메시지 원장 저장, L1 문서 쓰기 오탐, 기본 브레이커·드리프트 지뢰, CLI HOLD·`--grant` 콜론 도메인,
   non-editable wheel 누락, PII 전각/en dash, 아웃바운드 이메일 기본 allowlist 독립, 마스킹 사각 등)은
-  알려진 한계로 남아 있으며 [THREAT_MODEL.md](THREAT_MODEL.md) 6절 11항에 정리했다.
+  알려진 한계로 남아 있으며, 항목별 재현·영향·완화·상태를 [RESIDUAL_RISK.md](RESIDUAL_RISK.md)에 등록했다
+  (요약은 [THREAT_MODEL.md](THREAT_MODEL.md) 6절 11항).
 
 ## 2. 취약점 제보 절차
 
@@ -29,6 +30,8 @@
 
 1. **제보 채널**: 저장소의 비공개 보안 제보 채널(예: GitHub Security Advisory "Report a vulnerability") 또는
    메인테이너의 보안 연락처로 보낸다. (공개 이슈/PR에는 재현 방법·영향 범위를 적지 않는다.)
+   공개 이슈는 오탐·이미 등록된 항목([RESIDUAL_RISK.md](RESIDUAL_RISK.md) A07~A26) 전용 템플릿
+   [`.github/ISSUE_TEMPLATE/red_team_challenge.md`](../../.github/ISSUE_TEMPLATE/red_team_challenge.md)을 쓴다.
 2. **포함할 내용**
    - 영향받는 버전(`aegis-shield 1.0.1`, `aegis-shield --version`)과 OS/Python 버전
    - 최소 재현 코드 또는 입력(합성 값만 사용 — 실제 개인정보·실제 비밀키를 넣지 마라)

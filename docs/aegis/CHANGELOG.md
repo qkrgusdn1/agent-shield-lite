@@ -4,6 +4,11 @@ All notable changes to the `aegis_shield` package (repository root: `aegis_shiel
 Format: [Keep a Changelog]-style; version `MAJOR.MINOR.PATCH`. The repository-level changelog is
 [`../../CHANGELOG.md`](../../CHANGELOG.md).
 
+## [Unreleased] — docs (2026-12-29)
+
+- README_EN / README_KO / root README restructured around the headline, the product & licence boundaries (MIT core vs the paid Gumroad pack), a real output table (ALLOW / BLOCK / HOLD / TAMPERED), a 30-second MCP Quickstart, and scope-exact benchmark / latency notes. No code or version change.
+- Added [RESIDUAL_RISK.md](RESIDUAL_RISK.md) — the A07–A26 register (ID / severity / attack surface / reproduction / impact / mitigation / status / planned fix) — and `.github/ISSUE_TEMPLATE/red_team_challenge.md`; SECURITY.md and THREAT_MODEL.md link to the register.
+
 ## [1.0.1] — 2026-12-29
 
 Security patch release for the six findings selected from the same-day red-team audit
