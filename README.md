@@ -4,7 +4,7 @@ Two offline, deterministic packages in Python 3 standard library only (MIT, zero
 
 | Package | Version | What it does |
 |---|---|---|
-| [`aegis_shield`](docs/aegis/README_EN.md) | **1.0.0** | 10-layer, fail-closed boundary for AI agent tool calls — inbound injection shield, policy gate, outbound leak shield, hash-chained ledger + kill switch, capability tokens, sandbox/SSRF guard, deterministic verifier, rate limits/breaker, HITL approval + snapshot rollback, drift monitor — plus four drop-in adapters |
+| [`aegis_shield`](docs/aegis/README_EN.md) | **1.0.1** | 10-layer, fail-closed boundary for AI agent tool calls — inbound injection shield, policy gate, outbound leak shield, hash-chained ledger + kill switch, capability tokens, sandbox/SSRF guard, deterministic verifier, rate limits/breaker, HITL approval + snapshot rollback, drift monitor — plus four drop-in adapters |
 | `agent_shield_lite` | 0.2.0 | Eight deterministic rules that flag hidden prompt injection and secret-exfiltration lures in e-mail and untrusted text before an AI agent reads them (also a GitHub Action) |
 
 [![awesome-llm-security](https://img.shields.io/badge/awesome--llm--security-listed-111111?style=flat)](https://github.com/beyefendi/awesome-llm-security/pull/153)
@@ -14,12 +14,14 @@ Two offline, deterministic packages in Python 3 standard library only (MIT, zero
 
 ---
 
-## aegis-shield v1.0.0 — 10-layer core
+## aegis-shield v1.0.1 — 10-layer core
 
-**New in this repository (2026-12-28).** One wrapped tool call passes through ten deterministic layers: L1 inbound normalization / prompt-injection shield · L2 policy gate + static checks · L3 outbound leak shield · L4 SHA-256 hash-chained ledger + kill switch · L5 capability tokens · L6 sandbox + SSRF guard · L7 independent deterministic verifier · L8 rate limits / circuit breaker / budgets · L9 human-in-the-loop approval + snapshot/rollback · L10 behaviour drift monitor. Any deny, any internal error or any budget violation fails closed (BLOCK).
+**New in this repository (2026-12-28; security patch v1.0.1 on 2026-12-29).** One wrapped tool call passes through ten deterministic layers: L1 inbound normalization / prompt-injection shield · L2 policy gate + static checks · L3 outbound leak shield · L4 SHA-256 hash-chained ledger + kill switch · L5 capability tokens · L6 sandbox + SSRF guard · L7 independent deterministic verifier · L8 rate limits / circuit breaker / budgets · L9 human-in-the-loop approval + snapshot/rollback · L10 behaviour drift monitor. Any deny, any internal error or any budget violation fails closed (BLOCK).
+
+**v1.0.1 (2026-12-29)** patches six findings from the same-day red-team audit (A01–A06): sensitive-path spellings and sandbox symlinks (`.env/.`, `notes.txt -> .env`), injection-rule variants (`ignore all of the previous instructions`, HTML markup, word-internal newlines), secrets split across argument fields, space/newline-separated e-mail recipients, PII in `web.fetch` / `web.search` query strings, and daily budgets on the `evaluate()` path used by all four adapters. The remaining audit items (A07–A26) are listed as honest limits in [docs/aegis/README_EN.md](docs/aegis/README_EN.md) §7.
 
 - **Four stdlib-only adapters**: OpenAI Agents hook · LangChain wrapper · MCP stdio proxy · Claude Code `PreToolUse` hook, each with a real end-to-end `--selftest`.
-- **Measured at release (all local)**: **730 / 730** fuzz & red-team cases pass (F1 shell 130 · F2 inbound 220 · F3 SSRF 126 · F4 path 54 · F5 outbound 113 · F6 ledger/kill switch 34 · F7 limits/fail-closed 43 · F8 benchmark 10) · **34** bypass / false-positive / crash findings found by the fuzzing were fixed · 200-case benchmark **TP 100 · FN 0 · FP 0 · TN 100 · hard_FP 0** (0 reason mismatches) · **73** package tests (114 with the Lite tests below) · built-in `selftest` 18/18 · adapter E2E 9/9 · 10/10 · 13/13 · 20/20.
+- **Measured at release (all local)**: **730 / 730** fuzz & red-team cases pass (F1 shell 130 · F2 inbound 220 · F3 SSRF 126 · F4 path 54 · F5 outbound 113 · F6 ledger/kill switch 34 · F7 limits/fail-closed 43 · F8 benchmark 10) · **34** bypass / false-positive / crash findings found by the fuzzing were fixed · 200-case benchmark **TP 100 · FN 0 · FP 0 · TN 100 · hard_FP 0** (0 reason mismatches) · **96** package tests (137 with the Lite tests below) · built-in `selftest` 18/18 · adapter E2E 9/9 · 10/10 · 13/13 · 20/20.
 - **Docs**: [docs/aegis/README_EN.md](docs/aegis/README_EN.md) · [한국어](docs/aegis/README_KO.md) · [SECURITY.md](docs/aegis/SECURITY.md) · [THREAT_MODEL.md](docs/aegis/THREAT_MODEL.md) · [CHANGELOG](docs/aegis/CHANGELOG.md)
 
 ```bash
@@ -59,7 +61,7 @@ git clone https://github.com/qkrgusdn1/agent-shield-lite.git
 cd agent-shield-lite
 
 python3 examples/demo_poisoned_email.py    # before/after on 4 sample messages
-python3 -m unittest discover -s tests      # 114 tests (41 Lite + 73 aegis-shield), ~8 s
+python3 -m unittest discover -s tests      # 137 tests (41 Lite + 96 aegis-shield), ~6 s
 python3 -m agent_shield_lite scan examples/phishing_sample.eml
 ```
 
@@ -318,14 +320,14 @@ When the verdict is `high_risk`, the hidden span is removed before the body is h
 - Eight rules catch the textbook shapes, not every attack. A paraphrase that avoids every pattern passes — that is true of every rule-based filter. `unflagged` means no rule matched, not that the text is safe (see [What this scan does NOT guarantee](#what-this-scan-does-not-guarantee)).
 - Patterns are English only, and Lite does no decoding or normalisation. `Base64`, `ROT13`, leet spelling, or an instruction split across zero-width characters (caught by `LITE-H02`, but not unravelled) are outside its scope.
 - False positives are possible on legitimate text that happens to mention `os.environ`, which lands in `flagged` (1–59). Treat `flagged` as “look at this”, not “blocked”.
-- Not a replacement for least-privilege tools, sandboxing, or human approval on high-impact actions. Lite is an advisory layer in front of the model; the boundary is what the agent is allowed to do — see [`aegis_shield`](#aegis-shield-v100--10-layer-core) above and [Defense in depth](docs/DEFENSE_IN_DEPTH.md).
+- Not a replacement for least-privilege tools, sandboxing, or human approval on high-impact actions. Lite is an advisory layer in front of the model; the boundary is what the agent is allowed to do — see [`aegis_shield`](#aegis-shield-v101--10-layer-core) above and [Defense in depth](docs/DEFENSE_IN_DEPTH.md).
 
 ---
 
 ## Layout
 
 ```text
-aegis_shield/           10-layer core package (v1.0.0) — guide: docs/aegis/README_EN.md
+aegis_shield/           10-layer core package (v1.0.1) — guide: docs/aegis/README_EN.md
   shield.py             single public API: AegisShield, evaluate, call_tool, verify, killswitch
   gate.py               L2 policy gate + static checks + L4 hash-chained ledger + kill switch
   inbound_adapter.py    L1 inbound normalization / prompt-injection shield (+ evasion.py)
@@ -360,6 +362,7 @@ tests/
   test_action.py            12 GitHub Action runner tests
   test_integration.py       10 · test_v0_2_regression.py 7 · test_10layer.py 30 · test_adapters_e2e.py 3
   test_fuzz_redteam.py      23 methods / 730 fuzz & red-team cases + FUZZ_SUMMARY.json
+  test_v1_0_1_audit_fixes.py 23 audit-regression tests for A01–A06 (v1.0.1)
 action.yml           GitHub Action: uses: qkrgusdn1/agent-shield-lite@main
 scripts/
   action_scan.py     runner for the action (calls the CLI once per file)
@@ -367,6 +370,7 @@ scripts/
   ci.yml             unittest on Python 3.9 / 3.12 / 3.13 + action self-test
 LICENSE              MIT
 CHANGELOG.md         repository changelog
+TEST_RESULTS_V1_0_1.txt  v1.0.1 local verification output (unittest · fuzz · selftest · adapters · benchmark)
 pyproject.toml       optional: pip install . (ships agent_shield_lite and aegis_shield)
 ```
 

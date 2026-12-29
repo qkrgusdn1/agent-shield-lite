@@ -1,4 +1,4 @@
-"""Drop-in adapters for aegis-shield v1.0.0 (stdlib only).
+"""Drop-in adapters for aegis-shield v1.0.1 (stdlib only).
 
 Each adapter is a single self-contained file that imports only ``aegis_shield``
 and the Python standard library:

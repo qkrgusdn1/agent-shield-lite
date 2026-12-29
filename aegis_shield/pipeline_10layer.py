@@ -27,6 +27,7 @@ SHA-256 hashes, reason codes and a compact per-layer trace.
 from __future__ import annotations
 
 import copy
+import os
 import threading
 import time
 import uuid
@@ -43,6 +44,7 @@ from ._gate_bridge import (
     FILE_TOOLS,
     HOLD,
     INGEST_TOOLS,
+    PII_EGRESS_TOOLS,
     BlackBoxLedger,
     InboundInspector,
     KillSwitch,
@@ -76,7 +78,7 @@ from .redteam_drift import BehaviorBaseline, BehaviorDriftMonitor, RedTeamHarnes
 from .sandbox import SandboxGuard, extract_domain_list
 from .verifier import DeterministicRiskVerifier, VerifierContext
 
-PIPELINE_VERSION = "1.0.0"
+PIPELINE_VERSION = "1.0.1"
 
 _LAYER_IDS = frozenset({"L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10"})
 
@@ -260,6 +262,27 @@ class Aegis10LayerPipeline:
     # Trace helpers
     # ------------------------------------------------------------------ #
 
+    def _is_sensitive_path_arg(self, raw: Any) -> bool:
+        """L2 sensitive-path check on one argument string (v1.0.1 · A01).
+
+        The raw text is checked with normalization (``.env/.`` · ``.env/`` ·
+        ``docs/../.env`` · backslashes), then the path is resolved against the
+        sandbox root with ``os.path.realpath`` so a symlink inside the sandbox
+        (``notes.txt -> .env``) is classified by the file it really points to.
+        """
+        if not isinstance(raw, str) or not raw.strip():
+            return False
+        if is_sensitive_path(raw):
+            return True
+        try:
+            norm = raw.replace("\\", "/").strip()
+            root_real = os.path.realpath(str(self.sandbox_root))
+            cand = os.path.normpath(norm) if os.path.isabs(norm) else os.path.join(root_real, norm)
+            resolved = os.path.realpath(cand)
+        except Exception:  # noqa: BLE001 - a weird path string must not fail open here
+            return False
+        return is_sensitive_path(resolved)
+
     @staticmethod
     def _trace(
         st: Dict[str, Any],
@@ -363,7 +386,7 @@ class Aegis10LayerPipeline:
             l2_block_codes.extend(f"SECRET_IN_ARGS:{n}" for n in secret_hits)
         if tool in FILE_TOOLS:
             for s in iter_strings(args):
-                if is_sensitive_path(s):
+                if self._is_sensitive_path_arg(s):
                     l2_block_codes.append("SENSITIVE_PATH_ACCESS")
                     break
         if tool in EXEC_TOOLS:
@@ -376,7 +399,7 @@ class Aegis10LayerPipeline:
         if tool in INGEST_TOOLS:
             inj = scan_injection(flat)
             l2_block_codes.extend(f"PROMPT_INJECTION:{n}" for n in inj)
-        if tool in EGRESS_TOOLS:
+        if tool in PII_EGRESS_TOOLS:
             pii = scan_pii(blob)
             l2_block_codes.extend(f"PII_EGRESS:{n}" for n in pii)
         if l2_block_codes:
@@ -767,14 +790,18 @@ class Aegis10LayerPipeline:
             ledger_seq = None
 
         # breaker feedback (also for early blocks: consecutive blocks → OPEN)
+        # v1.0.1 (A06): budget accounting follows the ALLOW decision itself, not
+        # whether a handler ran in this process — adapters call evaluate() and
+        # forward the call themselves, so handler_invoked is False there.
         try:
+            allowed = decision == ALLOW
             self.breaker.record_result(
                 tool,
                 decision,
                 domains=st["domains"],
-                cost=st["estimated_cost"] if (decision == ALLOW and st["handler_invoked"]) else 0.0,
-                tokens=st["estimated_tokens"] if (decision == ALLOW and st["handler_invoked"]) else 0,
-                sent=bool(st["is_send"] and decision == ALLOW and st["handler_invoked"]),
+                cost=st["estimated_cost"] if allowed else 0.0,
+                tokens=st["estimated_tokens"] if allowed else 0,
+                sent=bool(st["is_send"] and allowed),
                 probe=st["breaker_probe"],
                 now=st["now"],
             )

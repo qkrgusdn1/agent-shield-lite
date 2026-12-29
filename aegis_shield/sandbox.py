@@ -402,16 +402,30 @@ def extract_targets(tool: str, args: Any, *, include_recipients: bool = True) ->
         # 3) recipient addresses (mail.send / mail.reply …)
         if include_recipients and kl in RECIPIENT_KEYS:
             if tool in ("mail.send", "mail.reply") or "@" in v:
-                pieces = re.split(r"[,;]", v)
-                for piece in pieces:
-                    piece = piece.strip()
-                    if not piece:
-                        continue
-                    m = EMAIL_RE.search(piece)
-                    if m:
-                        _add_target(bucket, "email", m.group(1), kl)
-                    elif tool in ("mail.send", "mail.reply"):
-                        _add_target(bucket, "invalid_recipient", piece, kl)
+                is_mail = tool in ("mail.send", "mail.reply")
+                if "\n" in v or "\r" in v:
+                    # v1.0.1 (A04): a newline inside a recipient field can hide a
+                    # second recipient or header (``bob@example.org\nBcc: eve@evil.com``).
+                    _add_target(bucket, "invalid_recipient", v.strip()[:200], kl)
+                has_email = EMAIL_RE.search(v) is not None
+                # v1.0.1 (A04): every address in the field is a recipient, no
+                # matter how the addresses are separated (``,`` ``;`` space, tab,
+                # angle brackets …) — previously only the first address of each
+                # comma/semicolon piece was extracted, so a second recipient
+                # hidden behind a space escaped the domain allowlist.
+                for m in EMAIL_RE.finditer(v):
+                    _add_target(bucket, "email", m.group(1), kl)
+                # pieces without any e-mail address keep the old invalid_recipient
+                # signal — except display-name words ("Alice <alice@example.org>").
+                if is_mail:
+                    for piece in re.split(r"[,;\s]+", v):
+                        piece = piece.strip().strip("<>").strip()
+                        if not piece:
+                            continue
+                        if EMAIL_RE.search(piece):
+                            continue
+                        if "@" in piece or not has_email:
+                            _add_target(bucket, "invalid_recipient", piece, kl)
     return list(bucket.values())
 
 

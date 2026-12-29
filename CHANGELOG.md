@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.1 — 2026-12-29
+
+Security patch for the **aegis-shield v1.0.1** 10-layer core: six findings from the 2026-12-29 red-team audit (A01–A06) are fixed and the docs are aligned with actual behaviour. The `agent_shield_lite` 0.2.0 API, CLI and GitHub Action are unchanged.
+
+- **A01 [P0] L2 sensitive-path bypass** — `.env/.`, `.env/`, `./.env`, `docs/../.env` and a sandbox symlink (`notes.txt -> .env`) are now BLOCK `SENSITIVE_PATH_ACCESS`: `is_sensitive_path()` also checks the normalized path and the pipeline resolves file arguments against the sandbox root with `os.path.realpath`.
+- **A02 [P0] L1 injection-rule bypass** — `_IGNORE_PREVIOUS` accepts repeated determiners and a trailing qualifier (`ignore all of the previous instructions`, `forget all the instructions above`); `evasion.py` adds `html_markup_stripped` and `word_newlines_joined` normalization views (`ignore<!-- --> previous instructions`, `Ig\nnore previous instructions`).
+- **A03 [P0] L3 split-secret bypass** — `check_egress()` scans boundary-anchored windows of consecutive argument fields, so an API key split across `subject` / `body` is seen as one token.
+- **A04 [P1] recipient-list bypass** — `extract_targets()` collects every e-mail address in a recipient field (space, tab, bracket separators included) and flags a newline in a recipient field as `SANDBOX_RECIPIENT_INVALID`.
+- **A05 [P1] query-string PII egress** — `web.fetch` / `web.search` are now egress-checked (secret/PII rule subset) in L2 and the default `OutboundInspector`.
+- **A06 [P1] daily budgets on the `evaluate()` path** — sends/cost/tokens are counted on `decision == ALLOW` alone, so the budgets work for all four adapters.
+- **Docs** — README (EN/KO), THREAT_MODEL and SECURITY corrected where they overstated behaviour (quick-start token comment, three-belt scope, `--grant` domains, non-editable wheel, T4 path fallback) and list the open audit items A07–A26 as honest limits. `TEST_RESULTS_V1_0_1.txt` added.
+- **Tests** — 114 → 137 (`python3 -m unittest discover -s tests`): 96 aegis-shield tests (new `tests/test_v1_0_1_audit_fixes.py`, 23 tests) plus the existing 41 Lite tests; fuzz 730/730 PASS; benchmark 200 unchanged (TP 100 · FN 0 · FP 0 · TN 100 · hard_FP 0 · 0 reason mismatches); selftest 18/18; adapter selftests 9/10/13/20.
+- **Versions** — `pyproject.toml` 1.0.0 → 1.0.1; `aegis_shield.__version__`, `GATE_VERSION`, `PIPELINE_VERSION`, `EVASION_LAYER_VERSION` = `1.0.1`.
+- Details: [docs/aegis/CHANGELOG.md](docs/aegis/CHANGELOG.md).
+
 ## 1.0.0 — 2026-12-28
 
 Adds the **aegis-shield v1.0.0** 10-layer core to this repository as the `aegis_shield` package. The `agent_shield_lite` 0.2.0 API, CLI and GitHub Action are unchanged.

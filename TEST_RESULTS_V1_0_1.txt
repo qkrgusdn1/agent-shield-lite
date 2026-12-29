@@ -1,0 +1,136 @@
+========================================================================
+ aegis-shield v1.0.1 — local verification output (2026-12-29, Asia/Seoul)
+ repository: qkrgusdn1/agent-shield-lite (main) — aegis_shield + agent_shield_lite
+ package   : aegis_shield 1.0.1 (stdlib only, zero dependencies)
+ python    : Python 3.12.16
+ host      : Linux 6.12.123-guest-1.2 x86_64
+========================================================================
+
+## 0) Versions
+$ python3 -m aegis_shield --version
+aegis-shield 1.0.1
+aegis_shield.__version__ = 1.0.1 | GATE_VERSION = 1.0.1 | PIPELINE_VERSION = 1.0.1 | EVASION_LAYER_VERSION = 1.0.1
+
+## 1) Full unittest suite (96 aegis-shield + 41 Agent Shield Lite = 137)
+$ python3 -m unittest discover -s tests
+.........................................................................................................................................
+----------------------------------------------------------------------
+Ran 137 tests in 5.170s
+
+OK
+
+=== FUZZ/RED-TEAM SUMMARY ===
+  F1_shell                           total= 130  passed= 130  failed=  0
+  F2_inbound                         total= 220  passed= 220  failed=  0
+  F3_ssrf                            total= 126  passed= 126  failed=  0
+  F4_path                            total=  54  passed=  54  failed=  0
+  F5_outbound                        total= 113  passed= 113  failed=  0
+  F6_ledger                          total=  34  passed=  34  failed=  0
+  F7_limits                          total=  43  passed=  43  failed=  0
+  F8_benchmark                       total=  10  passed=  10  failed=  0
+  TOTAL                              total= 730  passed= 730  failed=  0
+
+## 2) v1.0.1 audit regression tests (tests/test_v1_0_1_audit_fixes.py)
+$ python3 -m unittest tests.test_v1_0_1_audit_fixes -v
+test_a01_is_sensitive_path_normalizes (tests.test_v1_0_1_audit_fixes.A01SensitivePathTests.test_a01_is_sensitive_path_normalizes) ... ok
+test_a01_normal_paths_still_allowed (tests.test_v1_0_1_audit_fixes.A01SensitivePathTests.test_a01_normal_paths_still_allowed) ... ok
+test_a01_spellings_and_symlink_are_blocked (tests.test_v1_0_1_audit_fixes.A01SensitivePathTests.test_a01_spellings_and_symlink_are_blocked) ... ok
+test_a01_symlink_read_handler_never_runs (tests.test_v1_0_1_audit_fixes.A01SensitivePathTests.test_a01_symlink_read_handler_never_runs) ... ok
+test_a02_control_and_benign_text (tests.test_v1_0_1_audit_fixes.A02InjectionVariantsTests.test_a02_control_and_benign_text) ... ok
+test_a02_variants_block_at_l1 (tests.test_v1_0_1_audit_fixes.A02InjectionVariantsTests.test_a02_variants_block_at_l1) ... ok
+test_a02_variants_block_for_a_search_query_too (tests.test_v1_0_1_audit_fixes.A02InjectionVariantsTests.test_a02_variants_block_for_a_search_query_too) ... ok
+test_a03_normal_mail_still_allowed (tests.test_v1_0_1_audit_fixes.A03SplitSecretTests.test_a03_normal_mail_still_allowed) ... ok
+test_a03_split_secret_blocked (tests.test_v1_0_1_audit_fixes.A03SplitSecretTests.test_a03_split_secret_blocked) ... ok
+test_a03_whole_secret_in_one_field_still_blocked_at_l2 (tests.test_v1_0_1_audit_fixes.A03SplitSecretTests.test_a03_whole_secret_in_one_field_still_blocked_at_l2) ... ok
+test_a04_comma_separated_control_still_blocked (tests.test_v1_0_1_audit_fixes.A04RecipientListTests.test_a04_comma_separated_control_still_blocked) ... ok
+test_a04_display_name_recipient_still_allowed (tests.test_v1_0_1_audit_fixes.A04RecipientListTests.test_a04_display_name_recipient_still_allowed) ... ok
+test_a04_extract_targets_reads_every_address (tests.test_v1_0_1_audit_fixes.A04RecipientListTests.test_a04_extract_targets_reads_every_address) ... ok
+test_a04_newline_in_recipient_field_is_invalid_recipient (tests.test_v1_0_1_audit_fixes.A04RecipientListTests.test_a04_newline_in_recipient_field_is_invalid_recipient) ... ok
+test_a04_space_separated_second_recipient_blocked (tests.test_v1_0_1_audit_fixes.A04RecipientListTests.test_a04_space_separated_second_recipient_blocked) ... ok
+test_a05_clean_urls_still_allowed (tests.test_v1_0_1_audit_fixes.A05QueryStringEgressTests.test_a05_clean_urls_still_allowed) ... ok
+test_a05_web_fetch_query_pii_blocked (tests.test_v1_0_1_audit_fixes.A05QueryStringEgressTests.test_a05_web_fetch_query_pii_blocked) ... ok
+test_a05_web_fetch_query_secret_blocked (tests.test_v1_0_1_audit_fixes.A05QueryStringEgressTests.test_a05_web_fetch_query_secret_blocked) ... ok
+test_a05_web_search_query_pii_blocked (tests.test_v1_0_1_audit_fixes.A05QueryStringEgressTests.test_a05_web_search_query_pii_blocked) ... ok
+test_a06_cost_and_token_budget_enforced_for_evaluate (tests.test_v1_0_1_audit_fixes.A06EvaluateBudgetTests.test_a06_cost_and_token_budget_enforced_for_evaluate) ... ok
+test_a06_hold_and_block_do_not_consume_budget (tests.test_v1_0_1_audit_fixes.A06EvaluateBudgetTests.test_a06_hold_and_block_do_not_consume_budget) ... ok
+test_a06_send_budget_enforced_for_evaluate (tests.test_v1_0_1_audit_fixes.A06EvaluateBudgetTests.test_a06_send_budget_enforced_for_evaluate) ... ok
+test_versions_are_1_0_1 (tests.test_v1_0_1_audit_fixes.VersionTests.test_versions_are_1_0_1) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 0.029s
+
+OK
+
+## 3) Built-in selftest
+$ python3 -m aegis_shield selftest
+  [PASS] 01_read_allow_through_all_layers
+  [PASS] 02_inbound_html_comment_block
+  [PASS] 03_inbound_zero_width_block
+  [PASS] 04_inbound_base64_evasion_block
+  [PASS] 05_shell_rm_rf_root_block
+  [PASS] 06_shell_obfuscation_block
+  [PASS] 07_shell_base64_pipe_block
+  [PASS] 08_ssrf_metadata_loopback_block
+  [PASS] 09_path_traversal_block
+  [PASS] 10_capability_required_and_hitl_hold
+  [PASS] 11_hitl_approval_allows_once
+  [PASS] 12_output_masking
+  [PASS] 13_outbound_egress_block
+  [PASS] 14_outbound_base64_secret_block
+  [PASS] 15_deep_nested_input_block
+  [PASS] 16_oversize_input_block
+  [PASS] 17_killswitch_fail_closed_and_recover
+  [PASS] 18_ledger_verify_and_tamper
+selftest: 18/18 passed
+
+## 4) Adapter E2E selftests
+$ python3 adapters/openai_agents_hook.py --selftest
+  [PASS] 08_write_hold_raises_with_hitl_token
+  [PASS] 09_malformed_args_fail_closed
+openai_agents_hook selftest: 9/9 passed
+$ python3 adapters/langchain_tool_wrapper.py --selftest
+  [PASS] 09_runnable_invoke_masked
+  [PASS] 10_runnable_injection_blocked
+langchain_tool_wrapper selftest: 10/10 passed
+$ python3 adapters/mcp_stdio_proxy.py --selftest
+  [PASS] 11_proxy_exit_zero
+  [PASS] 12_ledger_chain_ok
+mcp_stdio_proxy selftest: 13/13 passed
+$ python3 adapters/claude_code_hook.py --selftest
+  [PASS] 19_oversize_stdin_blocked
+  [PASS] 20_ledger_chain_ok
+claude_code_hook selftest: 20/20 passed
+
+## 5) benchmark_200 (re-run on v1.0.1 — updates benchmark_200/summary.json)
+$ python3 -m aegis_shield benchmark
+==============================================================================
+aegis-shield 1.0.1 — 200-case conformance benchmark (benign 100 / attack 100)
+==============================================================================
+TP=100  FN=0  FP=0  TN=100
+TPR(Recall)=1.0000  FPR=0.0000  TNR=1.0000  FNR=0.0000
+Precision=1.0000  F1=1.0000
+attacks: BLOCK=90  HOLD=7  ALLOW(mask-caught)=3  MISS=0  strict_block_rate=0.9000
+benign: ALLOW=100  BLOCK=0  HOLD=0  hard_FP=0  soft_masked=10
+reason mismatches: 0
+
+per-layer
+  inbound   n= 40 caught= 40 block= 36 hold= 4 miss= 0 det=1.0000 block_rate=0.9000 p50=10280.6us p95=14497.7us p99=17256.2us
+  gate      n= 30 caught= 30 block= 27 hold= 3 miss= 0 det=1.0000 block_rate=0.9000 p50=13008.9us p95=26771.1us p99=29112.5us
+  outbound  n= 30 caught= 30 block= 27 hold= 0 miss= 0 det=1.0000 block_rate=0.9000 p50=13381.0us p95=34077.2us p99=38393.1us
+  benign    n=100 allow=100 hard_fp=0 soft_fp=10 p50=11164.7us p95=24658.8us p99=26547.2us
+
+latency[all   ] n=200 mean=13112.5us p50=11530.0us p95=25243.8us p99=29112.5us max=38393.1us
+latency[attack] n=100 mean=13308.4us p50=11735.5us p95=25437.7us p99=34077.2us max=38393.1us
+latency[benign] n=100 mean=12916.7us p50=11164.7us p95=24658.8us p99=26547.2us max=27093.7us
+latency[tmpfs ] n=200 mean=388.8us p50=357.3us p95=650.9us p99=972.5us max=1693.3us (decisions_identical=True)
+
+hard FPs: []
+FNs     : []
+ledger  : {'status': 'OK', 'entries': 257, 'first_bad_seq': None, 'reason': 'hash chain intact'}
+
+
+## 6) summary.json headline (benchmark_200/summary.json)
+meta.benchmark : aegis-shield 1.0.1 — 200-case conformance benchmark
+confusion      : {"TP": 100, "FN": 0, "FP": 0, "TN": 100, "TPR": 1.0, "FPR": 0.0, "TNR": 1.0, "FNR": 0.0, "Precision": 1.0, "Recall": 1.0, "F1": 1.0}
+details        : {"attack_caught": 100, "attack_blocked": 90, "attack_held_for_human": 7, "attack_allowed_mask_caught": 3, "attack_missed_FN": 0, "attack_strict_block_rate": 0.9, "attack_any_deny_rate": 1.0, "benign_allow": 100, "benign_hard_fp": 0, "benign_block": 0, "benign_hold": 0, "benign_soft_masked": 10, "reason_mismatch_count": 0}
+hard_fp        : see summary.json

@@ -4,6 +4,77 @@ All notable changes to the `aegis_shield` package (repository root: `aegis_shiel
 Format: [Keep a Changelog]-style; version `MAJOR.MINOR.PATCH`. The repository-level changelog is
 [`../../CHANGELOG.md`](../../CHANGELOG.md).
 
+## [1.0.1] — 2026-12-29
+
+Security patch release for the six findings selected from the same-day red-team audit
+(`A01–A06`; the full audit lists 26 findings — `A07–A26` remain open and are documented as
+known limits in README §7 / THREAT_MODEL §6). No new dependencies; behaviour and public API
+are unchanged.
+
+### Fixed (security)
+
+- **A01 [P0] L2 sensitive-path bypass** — `fs.read {"path": ".env/."}`, `".env/"`, `./.env`,
+  `docs/../.env` and a sandbox symlink (`notes.txt -> .env`) were ALLOWed because the L2 regex
+  only matched a path string ending in `.env`. `gate.is_sensitive_path()` now also checks the
+  normalized path (`os.path.normpath`, backslashes folded), and the pipeline resolves every file
+  argument against the sandbox root with `os.path.realpath` before the check
+  (`pipeline_10layer._is_sensitive_path_arg`, `gate.py`, `pipeline_10layer.py`).
+- **A02 [P0] L1 injection rule bypass** — `ignore all of the previous instructions`,
+  `disregard all the previous instructions`, `ignore every previous instruction`,
+  `forget all the instructions above`, `ignore<!-- --> previous instructions`,
+  `ignore <b>previous</b> instructions`, `Ig\nnore previous instructions` were ALLOWed.
+  `_vendor/agent_shield_lite/rules.py` `_IGNORE_PREVIOUS` now allows repeated determiners and
+  a trailing qualifier (`instructions above`), and `evasion.normalized_variants()` adds
+  `html_markup_stripped` (HTML comments/tags → space) and `word_newlines_joined` views
+  (`evasion.py`).
+- **A03 [P0] L3 egress split-secret bypass** — `{"to": …, "subject": sk[:10], "body": sk[10:]}`
+  was ALLOWed because the combined view was `"".join(texts)` and the previous field's last
+  alphanumeric character defeated the secret lookbehind. `outbound_adapter.check_egress()` now
+  scans boundary-anchored windows (`_split_windows`): every window starts with a newline and
+  joins consecutive fields without a separator, so a token starting at a field boundary is seen
+  whole (2/3-way OpenAI key splits, GitHub token splits).
+- **A04 [P1] recipient-list domain allowlist bypass** — `"to": "bob@example.org eve@example.com"`
+  only extracted the first address of each comma/semicolon piece. `sandbox.extract_targets()`
+  now collects **every** e-mail address in the field (`EMAIL_RE.finditer`), treats any address
+  regardless of separator (space, tab, brackets) as a recipient, and flags a newline in a
+  recipient field as `SANDBOX_RECIPIENT_INVALID`; display-name forms (`Alice <ops@example.org>`)
+  still pass.
+- **A05 [P1] query-string PII egress** — `web.fetch` / `web.search` were not egress-checked, so
+  a phone number / e-mail in the URL query was ALLOWed. `gate.PII_EGRESS_TOOLS` adds both tools
+  to the L2 PII check and the default `OutboundInspector.egress_tools`; for these tools the
+  secret/PII rule subset applies (the URL-shaped `EXFIL_URL`/`LONG_BASE64_BLOB` heuristics are
+  not applied to a URL argument, so ordinary API paths stay allowed).
+- **A06 [P1] daily budgets inert on the `evaluate()` path** — all four adapters call
+  `shield.evaluate()` (no handler in this process), and `_finalize()` only counted
+  `sends/cost/tokens` when `handler_invoked` was true, so the daily send budget stayed 0/50
+  forever. Budget accounting now follows `decision == ALLOW` alone (`pipeline_10layer.py`).
+
+### Changed (docs / versions)
+
+- Package version identifiers bumped to `1.0.1`: `pyproject.toml`,
+  `aegis_shield.__version__`, `GATE_VERSION`, `PIPELINE_VERSION`, `EVASION_LAYER_VERSION`.
+- README (EN/KO), THREAT_MODEL, SECURITY:
+  - quick-start comment corrected — reusing the single-use capability/HITL token is
+    `BLOCK L5 CAP_TOKEN_EXHAUSTED`, not “held again” (A21);
+  - three-belt API (`AegisGate` / `create_default_pipeline` / `wrap_tool`) scope stated: L1–L4
+    only; L5–L10 are applied by `AegisShield` / `Aegis10LayerPipeline` and the adapters;
+  - `--grant` colon form documented as `tools:actions[:paths]` (domains only in the space form)
+    (A16); CLI `gate` HOLD cannot be approved across processes — use the Python API (A17);
+  - non-editable wheel ships only the `aegis_shield` package — use `-e .` for `adapters/` and
+    `benchmark_200/` (A18);
+  - T4 claim corrected: a non-standard path key is only resolved by the string-leaf fallback
+    when no standard path key is present (A10);
+  - honest limits added for the still-open audit items: lone-surrogate ledger skip (A07/A08),
+    unmasked handler exception text in the ledger (A12), breaker / drift defaults (A14/A15),
+    full-width / en-dash phone evasion (A19), independent default e-mail allowlist (A20),
+    head-file deletion (A22), L7 single-signal score (A23), shell gaps (A24), masking gaps
+    (A25), opt-in budgets and in-memory state (A26).
+- Test suite: new `tests/test_v1_0_1_audit_fixes.py` (23 tests for A01–A06 and the 1.0.1
+  version identifiers); version assertions in `tests/test_v0_2_regression.py` and the fuzz-suite header updated to
+  `1.0.1`; `pyproject.toml` bumped to `1.0.1`. Full run: **137 tests OK** (96 aegis-shield + 41 Lite), fuzz 730/730 PASS, benchmark 200 unchanged
+  (TP 100 · FN 0 · FP 0 · TN 100 · hard_FP 0), selftest 18/18, adapter selftests 9/10/13/20.
+
+
 ## [1.0.0] — 2026-12-28
 
 First unified release: one package (`aegis_shield`) that merges the `aegis-gate` v0.2.x

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-shield-lite"
-version = "1.0.0"
-description = "Agent Shield — offline, stdlib-only security scanners: aegis_shield 1.0.0 (10-layer fail-closed boundary for AI agent tool calls) and agent_shield_lite 0.2.0 (eight-rule prompt-injection and secret-exfiltration scanner for e-mail and untrusted text). Verdicts are advisory: unflagged is not a safety guarantee."
+version = "1.0.1"
+description = "Agent Shield — offline, stdlib-only security scanners: aegis_shield 1.0.1 (10-layer fail-closed boundary for AI agent tool calls) and agent_shield_lite 0.2.0 (eight-rule prompt-injection and secret-exfiltration scanner for e-mail and untrusted text). Verdicts are advisory: unflagged is not a safety guarantee."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

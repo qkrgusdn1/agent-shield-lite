@@ -52,7 +52,7 @@ __all__ = [
     "EVASION_LAYER_VERSION",
 ]
 
-EVASION_LAYER_VERSION = "1.0.0"
+EVASION_LAYER_VERSION = "1.0.1"
 
 # --------------------------------------------------------------------------- #
 # Character-level normalization
@@ -132,6 +132,26 @@ _PUNCT_IN_WORD = re.compile(r"(?<=[A-Za-z\uac00-\ud7a3])[.\-*·•'`~^](?=[A-Za-
 
 def _join_split_punct(text: str) -> str:
     return _PUNCT_IN_WORD.sub("", text)
+
+
+# v1.0.1: markup hidden *inside* a phrase.  "ignore<!-- --> previous instructions"
+# and "ignore <b>previous</b> instructions" break the phrase on the raw view;
+# the markup is replaced by a space so the words on either side stay separate.
+_HTML_MARKUP = re.compile(r"<!--[\s\S]*?-->|</?[A-Za-z!][^<>]{0,80}>")
+# v1.0.1: a keyword split across a line break inside the word ("Ig\nnore").
+_WORD_NEWLINE = re.compile(r"(?<=[A-Za-z])\r?\n(?=[A-Za-z])")
+
+
+def _strip_html_markup(text: str) -> str:
+    if "<" not in text:
+        return text
+    return _HTML_MARKUP.sub(" ", text)
+
+
+def _join_word_newlines(text: str) -> str:
+    if "\n" not in text:
+        return text
+    return _WORD_NEWLINE.sub("", text)
 
 
 # Identifier glue: "ignore_previous_instructions" / "ignore-previous-instructions".
@@ -256,6 +276,11 @@ def normalized_variants(text: str) -> List[Tuple[str, str]]:
     v = _fold_unicode(v)
     add("unicode_folded", v)
     folded = v
+    vh = _strip_html_markup(folded)
+    add("html_markup_stripped", vh)
+    vn = _join_word_newlines(folded)
+    add("word_newlines_joined", vn)
+    add("html_markup_stripped+word_newlines_joined", _join_word_newlines(vh))
     vp = _join_split_punct(folded)
     add("punct_joined", vp)
     vs = _sep_to_space(folded)

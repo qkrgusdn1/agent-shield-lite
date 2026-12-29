@@ -239,9 +239,9 @@ class AegisV02RegressionTests(unittest.TestCase):
 
     # ------------------------------------------------------------------ V07
     def test_v07_versions_email_path_and_ledger_hygiene(self):
-        self.assertEqual(ag.__version__, "1.0.0")
-        self.assertEqual(GATE_VERSION, "1.0.0")
-        self.assertEqual(evasion.EVASION_LAYER_VERSION, "1.0.0")
+        self.assertEqual(ag.__version__, "1.0.1")
+        self.assertEqual(GATE_VERSION, "1.0.1")
+        self.assertEqual(evasion.EVASION_LAYER_VERSION, "1.0.1")
         self.assertEqual(len(inbound_rule_catalog()), 8)
 
         insp = InboundInspector()

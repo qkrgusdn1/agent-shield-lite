@@ -1,4 +1,4 @@
-"""aegis_shield v1.0.0 — 10-layer, stdlib-only defense for AI agent tool calls.
+"""aegis_shield v1.0.1 — 10-layer, stdlib-only defense for AI agent tool calls.
 
 One wrapped tool call runs through ten deterministic layers and lands in a
 SHA-256 hash-chained ledger:
@@ -127,7 +127,7 @@ from .verifier import (
     VerifierVerdict,
 )
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 __all__ = [
     "__version__",

@@ -1,4 +1,4 @@
-"""Fuzz + red-team suite for aegis-shield v1.0.0 (730 cases).
+"""Fuzz + red-team suite for aegis-shield v1.0.1 (730 cases).
 
 Families (every case is counted in ``_RESULTS`` and summarised in
 ``tests/FUZZ_SUMMARY.json`` when the module finishes):

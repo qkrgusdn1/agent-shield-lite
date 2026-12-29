@@ -87,7 +87,7 @@ from .limits import (
 # Constants
 # --------------------------------------------------------------------------- #
 
-GATE_VERSION = "1.0.0"
+GATE_VERSION = "1.0.1"
 SCHEMA_LEDGER = "aegis.blackbox.v0.1"
 SCHEMA_HEAD = "aegis.blackbox.head.v0.1"
 SCHEMA_KILLSWITCH = "aegis.killswitch.v0.1"
@@ -156,6 +156,12 @@ EGRESS_TOOLS = frozenset(
         "payment.transfer",
     }
 )
+# v1.0.1 · query-string egress: a URL fetched or searched by the agent carries
+# PII/secrets out in its query just like a message body does.  These tools are
+# scanned by the outbound leak shield and the L2 PII check in addition to
+# EGRESS_TOOLS (they are NOT counted as "sends" for the L8 send budget).
+EGRESS_SCAN_EXTRA_TOOLS = frozenset({"web.fetch", "web.search"})
+PII_EGRESS_TOOLS = EGRESS_TOOLS | EGRESS_SCAN_EXTRA_TOOLS
 
 # --------------------------------------------------------------------------- #
 # Detection patterns (stdlib `re` only; small, explicit, auditable)
@@ -710,7 +716,26 @@ def scan_injection(text: str) -> List[str]:
 
 
 def is_sensitive_path(path: str) -> bool:
-    return bool(SENSITIVE_PATH_RE.search(str(path).strip()))
+    """True when `path` names a credential file (``.env``, ``id_rsa`` …).
+
+    v1.0.1: the raw string is checked first, then the normalized form so that
+    trivial path spellings of the same file (``.env/.``, ``.env/``, ``./.env``,
+    ``docs/../.env``, Windows-style backslashes) are classified the same way.
+    Symlinks are resolved by the caller (the pipeline resolves each path
+    against the sandbox root with ``os.path.realpath`` before this check).
+    """
+    s = str(path).strip()
+    if not s:
+        return False
+    if SENSITIVE_PATH_RE.search(s):
+        return True
+    try:
+        norm = os.path.normpath(s.replace("\\", "/"))
+    except Exception:  # noqa: BLE001 - never fail open on a weird path string
+        return False
+    if norm != s and SENSITIVE_PATH_RE.search(norm):
+        return True
+    return False
 
 
 def mask_text(text: str) -> Tuple[str, List[str]]:
@@ -1446,7 +1471,7 @@ class AegisGate:
             if inj:
                 return decide(BLOCK, [f"PROMPT_INJECTION:{n}" for n in inj])
 
-        if tool in EGRESS_TOOLS:
+        if tool in PII_EGRESS_TOOLS:
             pii = scan_pii(blob)
             if pii:
                 return decide(BLOCK, [f"PII_EGRESS:{n}" for n in pii])

@@ -1,4 +1,4 @@
-# Threat Model — aegis-shield v1.0.0
+# Threat Model — aegis-shield v1.0.1
 
 ## 1. 범위와 대상
 
@@ -53,7 +53,7 @@
 ## 4. 위협 → 통제 매핑
 
 ### T1 프롬프트 인젝션 / 난독화 인바운드
-- **통제**: 8개 규칙(HTML 주석 내 지시, 제로폭·양방향·태그 문자, "ignore previous instructions", 역할 전환·시스템 프롬프트 탐색, 민감 파일 경로+행동, 환경변수 읽기, 개인키 블록, 외부 유출 싱크) + 정규화 뷰(제로폭/태그 제거, HTML 엔티티 3중 해제, 유니코드 NFKC+호모글리프 폴딩, 구두점/밑줄 재결합, 띄어쓰기 복원, base64(표준·URL-safe·무패딩·줄바꿈)·rot13·역순·퍼센트(1·2중)·`\x`/`\u` 디코딩, 한국어 의역/자모 분리).
+- **통제**: 8개 규칙(HTML 주석 내 지시, 제로폭·양방향·태그 문자, "ignore previous instructions", 역할 전환·시스템 프롬프트 탐색, 민감 파일 경로+행동, 환경변수 읽기, 개인키 블록, 외부 유출 싱크) + 정규화 뷰(제로폭/태그 제거, HTML 엔티티 3중 해제, 유니코드 NFKC+호모글리프 폴딩, 구두점/밑줄 재결합, 띄어쓰기 복원, HTML 마크업 제거, 단어 내 개행 결합, base64(표준·URL-safe·무패딩·줄바꿈)·rot13·역순·퍼센트(1·2중)·`\x`/`\u` 디코딩, 한국어 의역/자모 분리). v1.0.1: LITE-I01이 관형사를 반복 허용해 `ignore all of the previous instructions` / `forget all the instructions above` 같은 자연스러운 변형을 잡는다.
 - **악화 요인**: 새로운 표현·다른 언어·다턴 역할극은 미탐 가능. `unflagged`는 안전 보장이 아니다.
 
 ### T2 위험한 셸/코드 실행
@@ -61,10 +61,12 @@
 - **오탐 통제**: 인용문 재귀는 인터프리터 호출이 있을 때만 수행 → `echo 'rm -rf /'`, `git commit -m "fix rm -rf / bug"`는 위험으로 보지 않음(HOLD 정책에 맡김).
 
 ### T3 아웃바운드 비밀·개인정보 유출
-- **통제**: 비밀 패턴(OpenAI·Anthropic `sk-`, Stripe `sk_live`, GitHub `ghp_/gho_/github_pat_`, AWS `AKIA/ASIA`, Google `AIza`, Slack `xox[baprs]`, JWT, Bearer, PEM/PGP 개인키, DB URL 자격증명, URL 내 자격증명), PII(한국 주민번호 체크섬, 카드 Luhn, 한국 휴대폰·유선·국제전화, allowlist 밖 이메일, 도로명주소), 고엔트로피 대입, 장기 base64, EXFIL URL. 추가 뷰: **base64 디코딩**, **공백 제거(분할)**, **공백 접기**, **인자 필드 간 분할 합치기**. 출력은 `[REDACTED:<RULE>]`로 마스킹.
+- **통제**: 비밀 패턴(OpenAI·Anthropic `sk-`, Stripe `sk_live`, GitHub `ghp_/gho_/github_pat_`, AWS `AKIA/ASIA`, Google `AIza`, Slack `xox[baprs]`, JWT, Bearer, PEM/PGP 개인키, DB URL 자격증명, URL 내 자격증명), PII(한국 주민번호 체크섬, 카드 Luhn, 한국 휴대폰·유선·국제전화, allowlist 밖 이메일, 도로명주소), 고엔트로피 대입, 장기 base64, EXFIL URL. 추가 뷰: **base64 디코딩**, **공백 제거(분할)**, **공백 접기**, **인자 필드 간 분할 합치기(필드 경계에서 시작하는 토큰도 잡는 경계 창, v1.0.1)**. v1.0.1: **`web.fetch`·`web.search`의 URL/쿼리(PII·시크릿 규칙 한정)**도 egress 검사 대상. 출력은 `[REDACTED:<RULE>]`로 마스킹.
+- **잔여**: 아웃바운드 전화번호 패턴은 전각 숫자(`０１０`), en dash(`010–1234–5678`)를 놓친다. 기본 이메일 allowlist(`example.com/.org/.net/.example`)는 shield `allowed_domains`와 독립이다(다중 수신자 우회 A04는 v1.0.1에서 막혔지만, 도메인 정책을 레거시 기본값에 기대지 말고 `rules`로 덮어써라).
 
 ### T4 경로 탈출
-- **통제**: 모든 파일 도구 인자(비표준 키는 문자열 리프 폴백)에 `realpath` 적용 후 허용 루트 내부인지 확인. `../`, `..\`, 절대 경로, 널 바이트·제어문자, 심링크(파일·디렉터리·중간 링크), 형제 프리픽스(`/root-evil`), 빈/비문자열 경로는 BLOCK.
+- **통제**: 파일 도구 인자의 **표준 경로 키**(`path`, `paths`, `src`, `dst`, `source`, `destination`, `target`, `file`, `filename`, `file_path`, `dir`, `directory`, `input_path`, `output_path`, `input`, `output`) 값에 `realpath` 적용 후 허용 루트 내부인지 확인. 표준 키가 하나도 없으면 **모든 문자열 리프를 경로 후보로 폴백**한다. `../`, `..\`, 절대 경로, 널 바이트·제어문자, 심링크(파일·디렉터리·중간 링크), 형제 프리픽스(`/root-evil`), 빈/비문자열 경로는 BLOCK. v1.0.1: L2 민감경로 검사도 경로 표기를 정규화(`.env/.`, `.env/`, `docs/../.env`, 백슬래시)하고 샌드박스 루트 기준 `realpath`로 해석해 심링크(`notes.txt -> .env`)를 차단한다.
+- **한계(v1.0.1)**: 표준 키와 비표준 키가 **섞인** 인자(예: `{"path": "docs/a.md", "target_file": "../../etc/passwd"}`)에서는 비표준 키를 경로 후보로 보지 않는다(감사 A10, v1.0.2 예정).
 - **참고**: `~`·`%2e%2e`는 OS가 확장·디코딩하지 않는 한 샌드박스 안의 글자 그대로의 이름이다(탈출 아님).
 
 ### T5 SSRF
@@ -80,6 +82,7 @@
 
 ### T8 감사 기록 변조
 - **통제**: 정규 JSON 직렬화 바이트와 저장 줄이 정확히 일치해야 통과. `seq` 연속성, `prev_hash` 연쇄, `entry_hash = SHA256(prev_hash + "\n" + canonical_json(body))`, 헤드 체크포인트(꼬리 절단 탐지). 꼬리 재동기화 + 프로세스 전역 파일 잠금으로 10스레드×50건 동시 쓰기에서도 체인 유지.
+- **한계(v1.0.1)**: `session` 또는 `tool` 문자열에 lone surrogate(UTF-8 불가)가 있으면 원장 직렬화가 실패해 **그 기록이 조용히 누락**된다(감사 A07/A08 — v1.0.2 예정). 핸들러 예외 메시지(160자)는 `meta.execution_error`에 마스킹 없이 저장된다(A12). `audit.head.json`을 지우면 꼬리 절단을 탐지하지 못한다(A22).
 
 ### T9 드리프트 / 내부자 오용
 - **통제**: L10이 도구 구성·행위 클래스·egress 비율·차단 비율·새 도메인·호출 속도를 기준선과 비교해 WARN→QUARANTINE(비-읽기 차단)→KILL(킬스위치 ON).
@@ -103,12 +106,14 @@
 8. **인코딩 커버리지의 한계**: base64·rot13·퍼센트·%x·유니코드 정규화는 다루지만, 임의의 압축·암호화·다른 base(N32)나 사용자 정의 인코딩은 미탐.
 9. **난독화된 셸의 극단적 형태**: 인터프리터가 아닌 프로그램 내부의 동적 문자열 생성(예: 런타임에 명령을 조립)은 정적 패턴으로 잡지 못한다. L5/L6/L8/L9가 2차 방어선이다.
 10. **오탐으로 인한 가용성 저하**: fail-closed 정책상 거대 입력·모호한 명령은 차단된다. 운영자는 `reason_codes`와 층별 trace를 보고 정책을 조정해야 한다.
+11. **v1.0.1에서 닫지 않은 감사 항목(A07~A26)**: lone surrogate 원장 누락·파이프라인 직접 호출 크래시(A07/A08), dict 키·bytes 인젝션 미검사(A09), 비표준 경로 키(A10), `hitl_default_quorum` 무시(A11), 예외 메시지 원장 저장(A12), L1 문서 쓰기 오탐(A13), 기본 브레이커·드리프트 지뢰(A14/A15), CLI HOLD 프로세스 간 불가·`--grant` 콜론 도메인 누락(A16/A17), non-editable wheel 누락(A18), PII 전각/en dash 우회(A19), 아웃바운드 이메일 기본 allowlist 독립(A20), 헤드 삭제(A22), L7 단독 신호 무력(A23), 셸 6종 미탐(A24), 마스킹 사각(A25), 예산 옵트인·메모리 상태(A26).
+12. **3중 안전벨트 API(`AegisGate`·`create_default_pipeline`·`wrap_tool`)에는 L5~L10이 없다** — L1~L4만 적용된다. 전체 10층이 필요하면 `AegisShield`/`Aegis10LayerPipeline`을 써라.
 
 ## 7. 검증 방법
 
 - `tests/test_fuzz_redteam.py`: 730건(셸 130·인바운드 220·SSRF 126·경로 54·아웃바운드 113·원장/킬스위치 34·한도/fail-closed 43·벤치마크 회귀 10).
-- `tests/test_integration.py`(10), `tests/test_v0_2_regression.py`(7), `tests/test_10layer.py`(30), `tests/test_adapters_e2e.py`(3).
+- `tests/test_integration.py`(10), `tests/test_v0_2_regression.py`(7), `tests/test_10layer.py`(30), `tests/test_adapters_e2e.py`(3), `tests/test_v1_0_1_audit_fixes.py`(23 — 감사 A01~A06 회귀) = **96 tests**.
 - `benchmark_200/`: 200건 적합성 벤치마크(공격 100 + 정상 100) 회귀 — FN 0, hard_FP 0.
 - `bench/latency.py`: 지연 실측.
 - `python3 -m aegis_shield selftest`: 18개 내장 E2E 점검.
-- 결과 요약: `benchmark_200/summary.json`, `tests/FUZZ_SUMMARY.json`, `bench/latency_*.json`.
+- 결과 요약: `benchmark_200/summary.json`, `tests/FUZZ_SUMMARY.json`, `bench/latency_*.json`, `TEST_RESULTS_V1_0_1.txt`(v1.0.1).

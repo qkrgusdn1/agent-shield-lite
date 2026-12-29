@@ -1,4 +1,4 @@
-"""Latency benchmark for aegis-shield v1.0.0 (stdlib only, local, synthetic data).
+"""Latency benchmark for aegis-shield v1.0.1 (stdlib only, local, synthetic data).
 
 Run from the package directory::
 

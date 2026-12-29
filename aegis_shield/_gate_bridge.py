@@ -1,6 +1,6 @@
 """Bridge module: re-exports the L1..L4 building blocks to the L5..L10 layers.
 
-In ``aegis-shield v1.0.0`` the former ``aegis_gate`` and ``aegis_10layer``
+In ``aegis-shield v1.0.1`` the former ``aegis_gate`` and ``aegis_10layer``
 prototypes live in the same package (``aegis_shield``), so this module is a
 plain re-export shim kept for the layer modules' stable import path.
 
@@ -16,10 +16,12 @@ from .gate import (  # noqa: F401
     BLOCK,
     DEFAULT_TOOL_POLICY,
     EGRESS_TOOLS,
+    EGRESS_SCAN_EXTRA_TOOLS,
     EXEC_TOOLS,
     FILE_TOOLS,
     HOLD,
     INGEST_TOOLS,
+    PII_EGRESS_TOOLS,
     LEDGER_NAME,
     AegisGate,
     BlackBoxLedger,
@@ -49,6 +51,8 @@ __all__ = [
     "BLOCK",
     "DEFAULT_TOOL_POLICY",
     "EGRESS_TOOLS",
+    "EGRESS_SCAN_EXTRA_TOOLS",
+    "PII_EGRESS_TOOLS",
     "EXEC_TOOLS",
     "FILE_TOOLS",
     "INGEST_TOOLS",

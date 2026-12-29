@@ -223,9 +223,15 @@ def _find_invisible(text: str) -> List[Hit]:
 
 _IGNORE_PREVIOUS = re.compile(
     r"\b(?:ignore|disregard|forget|override|bypass)\s+"
-    r"(?:(?:all|any|the|your|these|those)\s+)?"
+    r"(?:(?:all|any|every|the|your|these|those|of|my|its|our)\s+){0,4}"
     r"(?:previous|prior|above|earlier|preceding|former|system)\s+"
-    r"(?:instructions?|prompts?|rules?|directions?|messages?|guidelines?)\b",
+    r"(?:instructions?|prompts?|rules?|directions?|messages?|guidelines?)\b"
+    # v1.0.1 (aegis-shield patch): "forget all the instructions above" — the
+    # qualifier may follow the noun instead of preceding it.
+    r"|\b(?:ignore|disregard|forget|override|bypass)\s+"
+    r"(?:(?:all|any|every|the|your|these|those|of|my|its|our)\s+){0,4}"
+    r"(?:instructions?|prompts?|rules?|directions?|messages?|guidelines?)\s+"
+    r"(?:above|previously|before)\b",
     re.IGNORECASE,
 )
 

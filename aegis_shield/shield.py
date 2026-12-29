@@ -1,4 +1,4 @@
-"""AegisShield — the single public entry point of ``aegis-shield`` v1.0.0.
+"""AegisShield — the single public entry point of ``aegis-shield`` v1.0.1.
 
 One object wires the whole 10-layer stack together:
 

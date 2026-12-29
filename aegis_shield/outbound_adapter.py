@@ -14,8 +14,9 @@ part of the local ``outbound_guard`` v1.0.0: it finds
 Two hooks are exposed for ``AegisGate.outbound_inspector``:
 
 ``check_egress(tool, args) -> dict | None``
-    Pre-execution scan of the outgoing payload (egress tools only: mail.send,
-    mail.reply, http.post, webhook.send, api.call, payment.*). Any finding at
+    Pre-execution scan of the outgoing payload (egress tools: mail.send,
+    mail.reply, http.post, webhook.send, api.call, payment.* — and since v1.0.1
+    the query-string egress tools web.fetch and web.search). Any finding at
     or above ``fail_on_severity`` (default ``low`` = any finding) -> BLOCK with
     ``OUTBOUND_LEAK:<RULE>`` so the irreversible send never runs.
 
@@ -32,7 +33,7 @@ import base64
 import re
 from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Tuple
 
-from .gate import BLOCK, EGRESS_TOOLS, HOLD
+from .gate import BLOCK, EGRESS_TOOLS, HOLD, PII_EGRESS_TOOLS
 from .limits import iter_strings_bounded
 from ._vendor.outbound_guard_core import (
     DEFAULT_RULES,
@@ -125,6 +126,62 @@ def _collect_texts(obj: Any) -> List[Tuple[str, str]]:
     return out
 
 
+# v1.0.1 (A05): query-string egress tools — a URL carries PII/secrets out in its
+# query exactly like a message body does.  For these tools only the secret / PII
+# rule set applies: EXFIL_URL / LONG_BASE64_BLOB heuristics describe "a URL that
+# carries data" and would flag ordinary API paths (e.g. a long resource name).
+_QUERY_EGRESS_TOOLS = frozenset({"web.fetch", "web.search"})
+_QUERY_EGRESS_RULES = frozenset(
+    {
+        "SECRET_OPENAI",
+        "SECRET_GITHUB",
+        "SECRET_GOOGLE",
+        "SECRET_AWS",
+        "SECRET_SLACK",
+        "SECRET_STRIPE",
+        "SECRET_JWT",
+        "SECRET_PRIVATE_KEY",
+        "SECRET_BEARER",
+        "SECRET_URL_CRED",
+        "SECRET_GENERIC_ASSIGN",
+        "PII_RRN_KR",
+        "PII_CARD",
+        "PII_PHONE_KR_MOBILE",
+        "PII_PHONE_KR_LAND",
+        "PII_PHONE_INTL",
+        "PII_EMAIL_NONALLOW",
+        "PII_ADDRESS_KEYWORD",
+        "PII_ADDRESS_ROAD",
+    }
+)
+
+
+def _split_windows(texts: List[str], *, max_fields: int = 16, max_chars: int = 400) -> List[str]:
+    """Boundary-anchored concatenations of consecutive argument fields.
+
+    Each window starts with a newline and joins ``texts[i] .. texts[j]`` without
+    separators, so a secret whose prefix starts at field ``i`` and continues in
+    the following fields is seen as one token (v1.0.1 · A03).
+    """
+    out: List[str] = []
+    n = len(texts)
+    for i in range(n):
+        parts: List[str] = []
+        size = 0
+        for j in range(i, min(n, i + max_fields)):
+            t = texts[j]
+            if size + len(t) > max_chars:
+                room = max_chars - size
+                if room > 0:
+                    parts.append(t[:room])
+                break
+            parts.append(t)
+            size += len(t)
+        if len(parts) >= 2:
+            out.append("\n" + "".join(parts))
+    return out
+
+
 class OutboundInspector:
     """Outbound leak inspector + masker (duck-typed for AegisGate hooks)."""
 
@@ -142,7 +199,7 @@ class OutboundInspector:
         self.opts = self.guard.opts
         self.fail_on_severity = str(fail_on_severity or self.opts.get("fail_on_severity", "low"))
         self.egress_tools: FrozenSet[str] = (
-            frozenset(egress_tools) if egress_tools is not None else frozenset(EGRESS_TOOLS)
+            frozenset(egress_tools) if egress_tools is not None else frozenset(PII_EGRESS_TOOLS)
         )
         # block_output=True turns a leaky tool output into BLOCK instead of just masking it.
         self.block_output = bool(block_output)
@@ -297,22 +354,32 @@ class OutboundInspector:
             return None
         findings: List[Dict[str, Any]] = []
         texts: List[str] = []
+        rule_filter: Optional[FrozenSet[str]] = (
+            _QUERY_EGRESS_RULES if str(tool) in _QUERY_EGRESS_TOOLS else None
+        )
         for label, text in _collect_texts(args):
             if not text:
                 continue
             texts.append(text)
-            findings.extend(self._scan_text(text, label))
+            for f in self._scan_text(text, label):
+                if rule_filter is None or str(f.get("rule")) in rule_filter:
+                    findings.append(f)
         # A secret split across several argument fields (body / subject / a list
-        # of chunks) only becomes visible when the texts are joined.  Only the
-        # secret / phone rule set is applied to this combined view.
+        # of chunks) only becomes visible when consecutive fields are stitched.
+        # v1.0.1 (A03): every boundary-anchored window is scanned, and each window
+        # starts with a newline so a token that *begins* at a field boundary is
+        # still preceded by a word boundary (the v1.0.0 join glued the previous
+        # field's last letter to the token and the lookbehind failed).
         if len(texts) >= 2:
-            combined = "".join(texts)
-            if len(combined) <= 200_000:
-                for f in self.guard.scan_text(combined, "<combined>"):
-                    if str(f.get("rule")) in _EXTRA_VIEW_RULES:
-                        item = dict(f)
-                        item["note"] = "split across arguments: " + str(f.get("note"))
-                        findings.append(item)
+            for window in _split_windows(texts):
+                for f in self.guard.scan_text(window, "<split-window>"):
+                    if str(f.get("rule")) not in _EXTRA_VIEW_RULES:
+                        continue
+                    if rule_filter is not None and str(f.get("rule")) not in rule_filter:
+                        continue
+                    item = dict(f)
+                    item["note"] = "split across arguments: " + str(f.get("note"))
+                    findings.append(item)
         summary = summarize(findings, self.fail_on_severity)
         rules: List[str] = []
         for f in findings:

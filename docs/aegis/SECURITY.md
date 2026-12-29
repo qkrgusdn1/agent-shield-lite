@@ -1,4 +1,4 @@
-# Security Policy — aegis-shield v1.0.0
+# Security Policy — aegis-shield v1.0.1
 
 ## 1. 정직한 한계 (먼저 읽어라)
 
@@ -15,8 +15,13 @@
 - DNS 리바인딩/와일드카드 DNS SSRF는 기본 거부 도메인 allowlist로 막히며, allowlist를 `*`로 열면 `resolve_dns=True`가 필요하다.
 - 리다이렉트는 어댑터/클라이언트가 매 홉 `check_redirect(from, location)`를 호출해야 재검증된다.
 - 성능·안전 예산은 거칠게 정해져 있다(깊이 24, 리프 120k 문자, 총 400k 문자, 노드 20k, JSON 800KB).
-- 버전 1.0.0은 **배포 가능한 완성 패키지**이지 보안 인증(SOC2, CC 등)이 아니다. 아직 실사용자 베타와
+- 버전 1.0.1은 **상용 배포 가능한 완성 패키지**이지 보안 인증(SOC2, CC 등)이 아니다. 아직 실사용자 베타와
   외부 보안 리뷰 전이다.
+- 2026-12-29 레드팀 감사에서 P0 3건(A01~A03)과 P1 핵심 3건(A04~A06)을 v1.0.1에서 수정했다. 나머지 A07~A26
+  (lone surrogate 원장 누락·크래시, dict 키/bytes 인젝션 미검사, 비표준 경로 키, `hitl_default_quorum` 무시,
+  예외 메시지 원장 저장, L1 문서 쓰기 오탐, 기본 브레이커·드리프트 지뢰, CLI HOLD·`--grant` 콜론 도메인,
+  non-editable wheel 누락, PII 전각/en dash, 아웃바운드 이메일 기본 allowlist 독립, 마스킹 사각 등)은
+  알려진 한계로 남아 있으며 [THREAT_MODEL.md](THREAT_MODEL.md) 6절 11항에 정리했다.
 
 ## 2. 취약점 제보 절차
 
@@ -25,7 +30,7 @@
 1. **제보 채널**: 저장소의 비공개 보안 제보 채널(예: GitHub Security Advisory "Report a vulnerability") 또는
    메인테이너의 보안 연락처로 보낸다. (공개 이슈/PR에는 재현 방법·영향 범위를 적지 않는다.)
 2. **포함할 내용**
-   - 영향받는 버전(`aegis-shield 1.0.0`, `aegis-shield --version`)과 OS/Python 버전
+   - 영향받는 버전(`aegis-shield 1.0.1`, `aegis-shield --version`)과 OS/Python 버전
    - 최소 재현 코드 또는 입력(합성 값만 사용 — 실제 개인정보·실제 비밀키를 넣지 마라)
    - 기대 동작과 실제 동작(결정, `reason_codes`, `blocked_layer`, 원장 `ledger_seq`)
    - 영향 평가: 어느 층(L1~L10)의 우회인지, 오탐인지, DoS·fail-open인지
@@ -46,9 +51,9 @@
 
 | 영역 | 통제 | 관련 코드 |
 |---|---|---|
-| 인바운드 인젝션 | 8개 규칙 + 정규화 뷰(제로폭·태그·양방향·HTML 엔티티 다중·유니코드 폴딩·구두점/밑줄 재결합·띄어쓰기 복원·base64/rot13/역순/퍼센트/%x) | `inbound_adapter.py`, `evasion.py` |
+| 인바운드 인젝션 | 8개 규칙 + 정규화 뷰(제로폭·태그·양방향·HTML 엔티티 다중·유니코드 폴딩·구두점/밑줄 재결합·띄어쓰기 복원·HTML 마크업 제거·단어 내 개행 결합·base64/rot13/역순/퍼센트/%x) | `inbound_adapter.py`, `evasion.py` |
 | 셸 위험 명령 | `rm` 토크나이저 + 변수 확장 + `$(...)`/백틱 치환 + 인터프리터 인용문 재귀(`sh -c`, `perl -e`, `python -c`, `node -e`, `eval`) + 리스트 평탄화 + base64 페이로드 + `cd /` 추적 | `gate.py: scan_dangerous_command` |
-| 아웃바운드 유출 | 12개 비밀 패턴 + PII(체크섬) + base64/분리 공백/접기/인자 간 분할 뷰 + 출력 마스킹 | `outbound_adapter.py`, `_vendor/outbound_guard_core.py` |
+| 아웃바운드 유출 | 12개 비밀 패턴 + PII(체크섬) + base64/분리 공백/접기/인자 간 분할 뷰(경계 창) + `web.fetch`/`web.search` 쿼리스트링 검사 + 출력 마스킹 | `outbound_adapter.py`, `_vendor/outbound_guard_core.py` |
 | 경로·SSRF | realpath 격리, 심링크 추적, 호스트명 문자 검증(IDNA), 레거시 IPv4/IPv6 매핑, 스킴/포트, 도메인 기본 거부, 리다이렉트 홉 재검증 | `sandbox.py` |
 | 최소권한 | HMAC 서명 토큰(도구/행위/경로/도메인/만료/사용횟수/nonce), 기본 단회용, READ_ONLY 기본값 | `capability.py` |
 | 사람 승인 | 다중 승인 quorum, TTL, 서명, 단회용, 비인간 역할 거부, 인자 해시 결합 | `hitl_snapshot.py` |
@@ -74,5 +79,6 @@
 
 ## 6. 버전 관리
 
-- `aegis-shield 1.0.0` — 최초 통합 릴리스. 이전 프로토타입(`aegis-gate` v0.2.x, `aegis_10layer` v0.3.0)의
+- `aegis-shield 1.0.1` — 2026-12-29 레드팀 감사 수정: L2 민감경로 정규화·realpath 차단(A01), L1 인젝션 규칙 완화 + HTML 마크업·단어 내 개행 뷰(A02), L3 인자 필드 간 분할 시크릿 경계 창(A03), 다중 수신자 전수 추출(A04), `web.fetch`/`web.search` 쿼리스트링 PII 검사(A05), `evaluate()` 경로 일일 예산(A06), 문서 불일치 정정.
+- `aegis-shield 1.0.0` — 최초 통합 상용 릴리스. 이전 프로토타입(`aegis-gate` v0.2.x, `aegis_10layer` v0.3.0)의
   기능과 패치를 모두 포함한다. 자세한 변경은 [CHANGELOG.md](CHANGELOG.md).

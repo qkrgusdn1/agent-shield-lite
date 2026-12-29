@@ -1,4 +1,4 @@
-"""CLI for aegis-shield v1.0.0.
+"""CLI for aegis-shield v1.0.1.
 
     python3 -m aegis_shield scan        [--mode inbound|outbound] --text "..." | --file F | --email-json J [--json]
     python3 -m aegis_shield gate        <tool> '<json-args>' [--workdir DIR] [--sandbox-root DIR]
