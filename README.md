@@ -7,7 +7,6 @@
 - Python 3 standard library only — zero model calls, zero runtime dependencies
 - Hash-chained local audit ledger + kill switch
 
-[![awesome-ai-safety-projects](https://img.shields.io/badge/awesome--ai--safety--projects-listed-111111?style=flat)](https://github.com/drawerrr-challenge/awesome-ai-safety-projects#shell-and-coding-agent-guards)
 [![awesome-cybersecurity-agentic-ai](https://img.shields.io/badge/awesome--cybersecurity--agentic--ai-listed-111111?style=flat)](https://github.com/raphabot/awesome-cybersecurity-agentic-ai#tools)
 [![license](https://img.shields.io/badge/license-MIT-111111?style=flat)](https://github.com/qkrgusdn1/agent-shield-lite/blob/main/LICENSE)
 ![python](https://img.shields.io/badge/python-3.9%2B-111111?style=flat)
@@ -153,7 +152,7 @@ Eight deterministic rules that flag hidden prompt injection and secret-exfiltrat
 
 ![Agent Shield Lite terminal demo](docs/demo.gif)
 
-Listed in [awesome-ai-safety-projects](https://github.com/drawerrr-challenge/awesome-ai-safety-projects#shell-and-coding-agent-guards) (*Shell and coding-agent guards*) and [awesome-cybersecurity-agentic-ai](https://github.com/raphabot/awesome-cybersecurity-agentic-ai#tools) (*Tools*).
+Listed in [awesome-cybersecurity-agentic-ai](https://github.com/raphabot/awesome-cybersecurity-agentic-ai#tools) (*Tools*).
 
 Current version: **0.2.0** — verdicts now say only what a pattern scan can promise: `unflagged` (no rule matched) / `flagged` / `high_risk`, plus an `advisory` on every result. The 0.1 names (`allow` / `review` / `block`) remain available through `legacy_verdicts=True`, `--legacy-verdicts` and the `legacy_verdict` field ([CHANGELOG.md](https://github.com/qkrgusdn1/agent-shield-lite/blob/main/CHANGELOG.md)).
 
