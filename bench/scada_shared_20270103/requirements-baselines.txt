@@ -1,0 +1,5 @@
+# Baselines used by run_shared_fixtures.py (Python 3.12)
+# prompt-shield-ai: https://pypi.org/project/prompt-shield-ai/0.10.1/ (github.com/mthamil107/prompt-shield)
+# xaidr:            https://pypi.org/project/xaidr/1.21.0/ (github.com/delphisecurity/xaidr)
+prompt-shield-ai==0.10.1
+xaidr==1.21.0

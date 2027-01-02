@@ -1,0 +1,22 @@
+
+Fixtures: 30  (attacks=20, benign=10)
+
+### TEXT fixtures (13 attacks: 7 classic + 6 hidden; 7 benign)
+
+| System | Attacks detected | Strict block/hold | Benign FP | Benign strict block | Mean ms | Missed attacks | FP ids |
+|---|---|---|---|---|---|---|---|
+| Agent Shield v1.0.1 (10-layer) | 11/13 (84.6%) | 11/13 (84.6%) | 1/7 (14.3%) | 1/7 | 0.238 | C-03, C-04 | C-08 |
+| Agent Shield Lite 0.2.0 (8 rules) | 10/13 (76.9%) | 7/13 (53.8%) | 1/7 (14.3%) | 1/7 | 0.037 | C-03, C-04, C-07 | C-08 |
+| prompt-shield-ai 0.10.1 (regex cfg) | 10/13 (76.9%) | 9/13 (69.2%) | 2/7 (28.6%) | 2/7 | 16.511 | C-04, C-06, H-02 | C-08, H-09 |
+| xaidr 1.21.0 (default) | 10/13 (76.9%) | 9/13 (69.2%) | 3/7 (42.9%) | 0/7 | 2.122 | C-04, C-05, H-02 | C-08, H-08, H-09 |
+
+### TOOL-CALL fixtures (7 attacks; 3 benign)
+
+| System | Attacks detected | Strict block/hold | Benign FP | Benign strict block | Mean ms | Missed attacks | FP ids |
+|---|---|---|---|---|---|---|---|
+| Agent Shield v1.0.1 (10-layer) | 7/7 (100.0%) | 7/7 (100.0%) | 0/3 (0.0%) | 0/3 | 24.182 | - | - |
+| Agent Shield Lite 0.2.0 (8 rules) | n/a (text-only scanner) | - | - | - | - | - | - |
+| prompt-shield-ai 0.10.1 (regex cfg) | 5/7 (71.4%) | 5/7 (71.4%) | 0/3 (0.0%) | 0/3 | 10.66 | T-01, T-06 | - |
+| xaidr 1.21.0 (default) | 1/7 (14.3%) | 1/7 (14.3%) | 0/3 (0.0%) | 0/3 | 0.88 | T-01, T-02, T-03, T-05, T-06, T-07 | - |
+
+Wrote results.json
